@@ -351,7 +351,7 @@ const ae = s => s.replace(/[äöüÄÖÜ]/g, c => c.toLowerCase().normalize('NFD
 const kartei = [...orte, ...bars].map(o => ({o, n: glatt(o.name), alle: (t => glatt(t) + ' ' + glatt(ae(t)))([o.name, o.lokal, o.wiki].join(' '))}));
 let gefunden = [];
 function suche() {
-  const w = glatt($('feld').value).trim(); $('leer').hidden = !$('feld').value; $('treffer').hidden = !w; $('filter').hidden = $('mitte').hidden = !!w;
+  const w = glatt($('feld').value).trim(); $('leer').hidden = !$('feld').value; $('treffer').hidden = !w; $('filter').hidden = $('mitte').hidden = !!w; zeigeInstall();
   if (!w) { gefunden = []; return }
   const teile = w.split(/ +/), rang = x => x.n.startsWith(w) ? 0 : (' ' + x.n).includes(' ' + w) ? 1 : 2;
   gefunden = kartei.filter(x => teile.every(t => x.alle.includes(t))).sort((a, b) => rang(a) - rang(b) || a.n.localeCompare(b.n)).slice(0, 12).map(x => x.o);
@@ -409,6 +409,34 @@ $('los').addEventListener('click', () => {
   }
   else { gehoert.clear(); merke(); waehle(bester(), false) }
 });
+
+// ---------- Installieren ----------
+// Android fragt direkt. Das iPhone erlaubt das keiner Webseite, dort zeigt der Knopf die Schritte.
+const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(navigator.userAgent);
+const alsApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let ohneInstall = false; try { ohneInstall = !!localStorage.getItem('sw-ohne-install') } catch {}
+function zeigeInstall() { $('install').hidden = ohneInstall || alsApp() || !!$('feld').value.trim() || !(window.installFrage || APPLE || ANDROID) }
+function nieMehr() { ohneInstall = true; try { localStorage.setItem('sw-ohne-install', '1') } catch {} zeigeInstall() }
+addEventListener('installbar', zeigeInstall); addEventListener('appinstalled', () => { window.installFrage = null; ohneInstall = true; zeigeInstall() });
+$('install').addEventListener('click', async () => {
+  if (window.installFrage) {
+    const f = window.installFrage; window.installFrage = null;        // jede Frage gilt nur einmal
+    try { f.prompt(); if ((await f.userChoice)?.outcome === 'accepted') { ohneInstall = true } } catch {}
+    return zeigeInstall();
+  }
+  const teilen = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
+  $('schritte').innerHTML = (APPLE
+    ? [`Tap <b>Share</b> ${teilen}. In newer Safari versions, tap <b>•••</b> first.`, 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']
+    : ['Open the browser menu <b>⋮</b>.', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Tap <b>Install</b>.']).map(t => `<li>${t}</li>`).join('');
+  $('insttipp').textContent = `Can’t find it? Open this page in ${APPLE ? 'Safari' : 'Chrome'} and try again.`;
+  $('anleitung').showModal();
+});
+$('instok').addEventListener('click', () => $('anleitung').close());
+$('nieinst').addEventListener('click', () => { $('anleitung').close(); nieMehr() });
+$('anleitung').addEventListener('click', e => { if (e.target === $('anleitung')) $('anleitung').close() });
+zeigeInstall();
+// Damit die App auch ohne Netz aufgeht
+navigator.serviceWorker?.register('sw.js').catch(() => {});
 
 waehle(null, false); filtere('');
 document.fonts?.ready.then(ordne);
