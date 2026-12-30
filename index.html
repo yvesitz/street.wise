@@ -66,6 +66,9 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 #karte h2{margin:0;font-size:22px;line-height:28px;font-weight:800;text-wrap:balance}
 #text{margin:4px 0 0;max-height:min(150px,26vh);overflow-y:auto}
 #text p{margin:0 0 8px}#text p:last-child{margin:0}
+.lesen #text{max-height:clamp(110px,calc(100vh - 490px),300px);max-height:clamp(110px,calc(100dvh - 490px),300px);padding-bottom:22px;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.lesen #text p:first-child{color:var(--soft);font-size:15px;font-weight:700}
+.lesen #quellen{margin-top:4px}
 #quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
 #quellen a{color:var(--soft);display:inline-block;padding:2px 0}
 #spitze{position:absolute;top:-13px;width:28px;height:14px;margin-left:-14px;fill:#fff}

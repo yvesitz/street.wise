@@ -191,7 +191,9 @@ function knopf(z, wort, bild) {
   $('los').classList.toggle('breit', z !== 'bereit');
   if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' }
 }
-function karte(titel, absaetze, quellen) {
+// lesen: der ganze Text zum Scrollen, die erste Zeile ist die Entfernung
+function karte(titel, absaetze, quellen, lesen) {
+  $('karte').classList.toggle('lesen', !!lesen);
   if (titel === null) { $('karte').hidden = true; return }
   $('karte').hidden = false; $('titel').textContent = titel;
   $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
@@ -208,7 +210,7 @@ function waehle(o, hand) {
   halt(); gewaehlt = o; vonHand = hand; ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
-  if (hand || weit(o) > UMKREISE.at(-1)) { karte(o.name, [wo(o)]); zeige(o) } else karte(null);
+  if (hand || weit(o) > UMKREISE.at(-1)) { karte(o.name, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true); zeige(o) } else karte(null);
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
 const naechster = () => standort === 'offen' ? null : bester();
