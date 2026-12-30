@@ -3,141 +3,74 @@
 <head>
 <meta charset="utf-8">
 <base href="../">
-<title>street.wise test page</title>
-<meta name="description" content="Press one button and hear the story of the place in front of you. 127 places in Berlin, free, no sign-up.">
+<title>street.wise location test</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#fbf9f5">
-<meta property="og:title" content="street.wise">
-<meta property="og:description" content="One button. The story of the place in front of you. 127 places in Berlin.">
-<meta property="og:image" content="https://yvesitz.github.io/street.wise/lib/preview.png">
 <link rel="icon" href="lib/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="lib/icon-180.png">
 <link rel="stylesheet" href="lib/leaflet.css">
 <style>
-@font-face{font-family:"Albert Sans";font-weight:500;font-display:swap;src:url(lib/albert-sans-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
-@font-face{font-family:"Albert Sans";font-weight:500;font-display:swap;src:url(lib/albert-sans-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
-@font-face{font-family:"Albert Sans";font-weight:700;font-display:swap;src:url(lib/albert-sans-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
-@font-face{font-family:"Albert Sans";font-weight:700;font-display:swap;src:url(lib/albert-sans-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
-@font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
-@font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
-
-:root{color-scheme:light;--land:#fbf9f5;--ink:#2b211b;--soft:#5b5048;--red:#c9281a;--deep:#7d140a;--blue:#1257d6}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","Segoe UI",system-ui,sans-serif}
-#map{position:absolute;inset:0;background:var(--land);font:inherit;z-index:0}
-.leaflet-container .leaflet-control-attribution{background:var(--land);color:var(--soft);font-size:12px;padding:3px 8px;border-radius:8px 0 0 0}
-.leaflet-container .leaflet-control-attribution a{color:var(--soft);text-decoration:underline}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@font-face{font-family:"Albert Sans";font-weight:500;src:url(lib/albert-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Albert Sans";font-weight:800;src:url(lib/albert-sans-latin-800-normal.woff2) format("woff2")}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:500 16px/1.45 "Albert Sans",system-ui,sans-serif;color:#2b211b}
+#map{position:absolute;inset:0;isolation:isolate}
+.ich{display:grid!important;place-items:center;border-radius:50%;background:rgba(18,87,214,.2)}
+.ich::after{content:"";width:28px;height:28px;border-radius:50%;background:#1257d6;border:5px solid #fff}
+#info{position:absolute;left:16px;right:16px;bottom:calc(36px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;padding:16px 20px;border-radius:20px;background:#fff;box-shadow:0 10px 24px rgba(43,33,27,.24)}
+h1{margin:0 0 4px;font-size:20px;line-height:1.25;font-weight:800}
+p{margin:0}#werte{color:#4a4038;font-variant-numeric:tabular-nums}
+#mitte{position:absolute;right:16px;top:calc(16px + env(safe-area-inset-top));display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:26px;background:#fff;color:#1257d6;box-shadow:0 4px 14px rgba(43,33,27,.3);cursor:pointer}
+#mitte svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#mitte:focus-visible{outline:3px solid #1257d6;outline-offset:2px}
 </style>
 </head>
 <body>
-<style>
-.ort{width:0!important;height:0!important;overflow:visible!important}
-.ort>div{position:absolute;left:0;top:0;width:0;height:0;cursor:pointer}
-.ort i{position:absolute;left:-18px;top:-18px;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--ink);color:#fff;border:2px solid var(--ink)}
-.ort svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ort b{position:absolute;left:0;top:20px;transform:translateX(-50%);width:max-content;max-width:124px;font-size:14px;line-height:16px;font-weight:700;text-align:center;color:var(--ink);text-shadow:0 0 2px #fbf9f5,0 0 2px #fbf9f5,0 0 3px #fbf9f5,0 0 4px #fbf9f5,0 0 5px #fbf9f5}
-.ort.alt i{background:var(--land);color:var(--ink)}
-.ort.alt b{font-weight:500;color:var(--soft)}
-.ort.bar i{background:#ffc53d;border-color:#ffc53d;color:var(--ink)}
-.gruss .leaflet-popup-content-wrapper{border-radius:18px;box-shadow:0 10px 24px rgba(43,33,27,.22);color:var(--ink)}
-.gruss .leaflet-popup-content{margin:14px 18px 16px;font:500 17px/1.4 "Albert Sans",system-ui,sans-serif;text-align:center}
-.gruss b{font-size:14px;color:var(--soft)}
-.gruss p{margin:4px 0 0;font-size:20px;line-height:28px;font-weight:800}
-.gruss .spaeter{visibility:hidden}.eng #karte,.eng #mitte{visibility:hidden}
-.ort.sel i{left:-22px;top:-22px;width:44px;height:44px;border-radius:13px;background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 4px #fff}
-.ort.sel svg{width:28px;height:28px}
-.ort.sel b{top:28px;max-width:160px;font-size:16px;line-height:18px;font-weight:800}
-.ort.re b{left:23px;top:0;transform:translateY(-50%);text-align:left}
-.ort.li b{left:auto;right:23px;top:0;transform:translateY(-50%);text-align:right}
-.ort.ob b{top:auto;bottom:20px}
-.ort.sel.re b{left:31px}.ort.sel.li b{right:31px}.ort.sel.ob b{bottom:28px}
-.ort:focus-visible{outline:none}
-.ort:focus-visible i{outline:3px solid var(--blue);outline-offset:4px}
-.ort.zu,.ort.ohne b{visibility:hidden}
-.ich{display:grid!important;place-items:center;border-radius:50%;background:rgba(18,87,214,.2);cursor:grab}
-.ich::after{content:"";width:28px;height:28px;border-radius:50%;background:var(--blue);border:5px solid #fff}
-.ich.platzhalter{background:rgba(74,64,56,.18)}
-.ich.platzhalter::after{background:#8d8379}
-.ich:focus-visible{outline:3px solid var(--blue)}
-#unten{position:absolute;left:0;right:0;bottom:44px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 24px;pointer-events:none}
-#unten>*{pointer-events:auto}
-#karte{position:relative;width:min(342px,100%);background:#fff;border-radius:18px;padding:16px 20px 18px;box-shadow:0 10px 24px rgba(43,33,27,.22)}
-#karte h2{margin:0;font-size:22px;line-height:28px;font-weight:800;text-wrap:balance}
-#kopf{display:flex;align-items:flex-start;margin-right:-12px}
-#kopf h2{flex:1}
-#kopf button{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-6px 0;padding:0;border:0;border-radius:20px;background:none;color:var(--soft);cursor:pointer}
-#kopf button:focus-visible{outline:3px solid var(--blue)}
-#kopf svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#karte.klein{padding:12px 20px;cursor:pointer}
-#karte.klein h2{font-size:18px}
-.klein #text,.klein #quellen{display:none}
-#text{margin:4px 0 0;max-height:min(150px,26vh);overflow-y:auto}
-#text p{margin:0 0 8px}#text p:last-child{margin:0}
-.lesen #text{max-height:clamp(110px,calc(100vh - 490px),300px);max-height:clamp(110px,calc(100dvh - 490px),300px);padding-bottom:22px;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
-.lesen #text p:first-child{color:var(--soft);font-size:15px;font-weight:700}
-.lesen #quellen{margin-top:4px}
-#quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
-#quellen a{color:var(--soft);display:inline-block;padding:2px 0}
-#spitze{position:absolute;top:-13px;width:28px;height:14px;margin-left:-14px;fill:#fff}
-#los{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-width:200px;height:56px;padding:0 24px;border:0;border-radius:28px;background:var(--red);color:#fff;font:800 19px/1 "Albert Sans",system-ui,sans-serif;cursor:pointer;overflow:hidden;box-shadow:0 6px 18px rgba(43,33,27,.35);-webkit-tap-highlight-color:transparent}
-#los:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-#los>*{position:relative}
-#los svg{width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-#los #voll{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--red);transition:width .4s linear}
-#los.breit{width:min(342px,100%)}
-#los.laeuft{background:var(--deep)}
-#los.sucht #voll{width:40%;animation:s 1.4s ease-in-out infinite alternate}
-@keyframes s{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
-#zeit{position:absolute!important;right:22px;font-size:16px;font-weight:700}
-#fuss{position:relative;display:flex;justify-content:center;width:100%}
-#test{position:absolute;left:0;bottom:0;z-index:2;margin:0;padding:3px 8px;border-radius:0 8px 0 0;background:var(--land);color:var(--soft);font-size:12px;line-height:17px;pointer-events:none}
-#oben{position:absolute;left:0;right:0;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top)) 16px 0;pointer-events:none}
-#oben>*{pointer-events:auto}
-#suche{position:relative;display:flex;align-items:center;height:48px;max-width:480px;margin:0 auto;border-radius:24px;background:#fff;box-shadow:0 4px 14px rgba(43,33,27,.24)}
-#suche:focus-within{outline:3px solid var(--blue)}
-#suche>svg{flex:none;width:22px;height:22px;margin-left:16px}
-#oben svg,#mitte svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#feld{flex:1;height:100%;padding:0 12px;border:0;outline:0;background:none;color:var(--ink);font:500 17px "Albert Sans",system-ui,sans-serif;-webkit-appearance:none;appearance:none}
-#feld::placeholder{color:var(--soft);opacity:1}#feld::-webkit-search-cancel-button{display:none}
-#leer{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--ink);cursor:pointer}
-#leer svg{width:20px;height:20px}
-#treffer{max-width:480px;max-height:min(320px,42vh);margin:8px auto 0;padding:6px;overflow-y:auto;border-radius:18px;background:#fff;box-shadow:0 10px 24px rgba(43,33,27,.24)}
-#treffer button{display:flex;justify-content:space-between;gap:12px;align-items:baseline;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 16px/1.3 "Albert Sans",system-ui,sans-serif;text-align:left;cursor:pointer}
-#treffer button:hover,#treffer button:focus-visible{background:var(--land);outline:none}
-#treffer small{flex:none;color:var(--soft);font-size:14px;font-weight:500}
-#treffer p{margin:0;padding:12px}
-#filter{display:flex;gap:8px;max-width:512px;margin:0 auto;padding:10px 16px 12px;overflow-x:auto;scrollbar-width:none;margin-inline:max(-16px,calc(50% - 256px))}
-#filter::-webkit-scrollbar{display:none}
-#filter button{flex:none;height:40px;padding:0 16px;border:0;border-radius:20px;background:#fff;color:var(--ink);font:700 15px "Albert Sans",system-ui,sans-serif;box-shadow:0 2px 8px rgba(43,33,27,.2);cursor:pointer}
-#filter button[aria-pressed=true]{background:var(--ink);color:#fff}
-#mitte{position:absolute;right:16px;top:calc(126px + env(safe-area-inset-top));z-index:2;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:24px;background:#fff;color:var(--blue);box-shadow:0 4px 14px rgba(43,33,27,.24);cursor:pointer}
-#mitte svg{width:26px;height:26px}
-#mitte.sucht svg{animation:puls .7s ease-in-out infinite alternate}@keyframes puls{to{opacity:.25}}
-#filter button:focus-visible,#mitte:focus-visible,#leer:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-#meldung{position:absolute;left:50%;top:calc(186px + env(safe-area-inset-top));transform:translateX(-50%);z-index:3;width:min(342px,calc(100% - 48px));margin:0;padding:14px 18px;border-radius:18px;background:var(--ink);color:#fff;font-size:16px;box-shadow:0 10px 24px rgba(43,33,27,.3)}
-#testfeld{position:absolute;left:16px;right:80px;top:calc(126px + env(safe-area-inset-top));z-index:2;max-width:320px;padding:8px 14px;border-radius:16px;background:#fff;color:var(--ink);font-size:14px;line-height:1.4;font-weight:500;box-shadow:0 4px 14px rgba(43,33,27,.24)}
-#testfeld a{display:inline-block;color:var(--blue);font-weight:700;padding:2px 0}
-#meldung{top:calc(220px + env(safe-area-inset-top))!important}
-[hidden]{display:none!important}
-</style>
-<div id="map" aria-label="Map of Berlin"></div>
-<div id="oben">
-<form id="suche" role="search" autocomplete="off"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="feld" type="search" placeholder="Search places" aria-label="Search places" enterkeyhint="search"><button id="leer" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
-<div id="treffer" hidden></div>
-<div id="filter" role="group" aria-label="Filter the map"></div>
-</div>
+<div id="map" aria-label="Map"></div>
 <button id="mitte" type="button" aria-label="Center the map on me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-<p id="meldung" role="status" hidden></p>
-<p id="test">Test page</p>
-<div id="testfeld"><span id="testtext">Test page: works from anywhere. Please allow location.</span> <a id="echt" target="_blank" rel="noopener" hidden>Check my real spot</a></div>
-<div id="unten">
-<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><div id="kopf"><h2 id="titel"></h2><button id="auf" type="button" aria-label="Show the text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="schliessen" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div id="text" role="status"></div><p id="quellen" hidden></p></section>
-<div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button></div>
-</div>
+<div id="info"><h1 id="titel" role="status">Finding you …</h1><p id="werte">Please allow location.</p></div>
 <script src="lib/leaflet.js"></script>
-<script src="preview/app.js"></script>
+<script>
+// Kleine Testseite nur für den Standort: echte OpenStreetMap-Karte, echte Position, keine Umrechnung.
+const $ = id => document.getElementById(id), BOCA = [26.3587, -80.0831];
+const map = L.map('map', {zoomControl: false}).setView(BOCA, 13);
+map.attributionControl.setPrefix(false);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+const punkt = L.marker(BOCA, {alt: 'Your position', keyboard: false, interactive: false, icon: L.divIcon({className: 'ich', iconSize: [64, 64]})});
+const kreis = L.circle(BOCA, {radius: 0, color: '#1257d6', weight: 1.5, opacity: .5, fillOpacity: .12, interactive: false});
+const spur = L.polyline([], {color: '#c9281a', weight: 5, opacity: .8, interactive: false}).addTo(map);
+let wache = null, letzte = null, folgt = true, weg = 0, zahl = 0;
+const fuss = m => m < 300 ? `${Math.round(m * 3.281)} ft (${Math.round(m)} m)` : `${(m / 1609.34).toFixed(1)} mi (${(m / 1000).toFixed(1)} km)`;
+function zentriere() {
+  folgt = true; if (!letzte) return;
+  if (letzte.m > 250) map.fitBounds(L.latLng(letzte.pos).toBounds(letzte.m * 2)); else map.setView(letzte.pos, Math.max(17, map.getZoom()));
+}
+function zeige() {
+  if (!letzte) return; const alt = Math.round((Date.now() - letzte.zeit) / 1000);
+  $('werte').innerHTML = `${letzte.pos[0].toFixed(5)}, ${letzte.pos[1].toFixed(5)}<br>Accuracy: ${fuss(letzte.m)}<br>Walked: ${fuss(weg)}<br>Updates: ${zahl}, last one ${alt < 2 ? 'just now' : alt + ' s ago'}`;
+}
+function neu(p) {
+  const pos = [p.coords.latitude, p.coords.longitude], m = p.coords.accuracy, erste = !letzte, vorher = letzte; zahl++;
+  letzte = {pos, m, zeit: Date.now()};
+  punkt.setLatLng(pos).addTo(map); kreis.setLatLng(pos).setRadius(m); if (m > 15) kreis.addTo(map); else kreis.remove();
+  // Der gelaufene Weg zählt nur genaue Positionen, die sich mehr als 5 Meter bewegt haben
+  if (m <= 50) { const s = spur.getLatLngs(), l = s.at(-1); if (!l) spur.addLatLng(pos); else { const d = map.distance(l, pos); if (d > Math.max(5, m / 3)) { weg += d; spur.addLatLng(pos) } } }
+  $('titel').textContent = m > 250 ? 'Only a rough position' : 'You are here';
+  if (folgt && (erste || vorher.m > 250 && m <= 250)) zentriere(); else if (folgt) map.panTo(pos);
+  zeige();
+}
+function fehler(e) {
+  if (letzte && e.code !== 1) return;
+  $('titel').textContent = e.code === 1 ? 'Location is blocked' : 'Still looking for you …';
+  $('werte').textContent = e.code === 1 ? 'Allow location for this page in your browser settings, then tap the round button.' : 'The signal is weak. Try again outside.';
+}
+function suche() {
+  if (!navigator.geolocation) return fehler({code: 1});
+  if (wache !== null) navigator.geolocation.clearWatch(wache);
+  wache = navigator.geolocation.watchPosition(neu, fehler, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+}
+map.on('dragstart', () => { folgt = false });
+$('mitte').onclick = () => { zentriere(); suche() };
+setInterval(zeige, 1000); suche();
+</script>
 </body>
 </html>
