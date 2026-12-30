@@ -50,7 +50,12 @@ function weit(o) {
 }
 const himmel = o => { const [x, y] = xy(o.pos); return Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8 }, richtung = o => T.himmel[himmel(o)];
 const rund = m => m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
+// Filter: '' alles, sonst ein Thema (G, A, K, E) oder B für die Bars. Er gilt auch für den Vorschlag des Knopfs.
+const ALLE = orte;
+let filter = '';
+const passt = o => !filter || (o.thema || 'B') === filter;
 function bester() {
+  const orte = ALLE.filter(o => filter === 'B' || passt(o));
   for (const lim of UMKREISE) {
     const k = orte.filter(o => !gehoert.has(o.id)).map(o => ({o, d: weit(o)})).filter(x => x.d <= lim)
       .map(x => ({...x, p: NAEHE * (1 - x.d / lim) + x.o.g + x.o.w})).sort((a, b) => b.p - a.p);
@@ -107,7 +112,7 @@ function gruss(b) {
   clearInterval(grussUhr); let i = 0;
   const teile = ['3…', '2…', '1…', 'Happy New Year!!! ❤️'], e = document.createElement('div'), p = document.createElement('p');
   e.append(Object.assign(document.createElement('b'), {textContent: b.name}), p); p.textContent = teile[0]; p.setAttribute('role', 'status');
-  const blase = L.popup({className: 'gruss', offset: [0, -14], closeButton: false, minWidth: 210, maxWidth: 260, autoPanPadding: [16, 70]}).setLatLng(b.pos).setContent(e).openOn(map);
+  const blase = L.popup({className: 'gruss', offset: [0, -14], closeButton: false, minWidth: 210, maxWidth: 260, autoPanPadding: [16, 130]}).setLatLng(b.pos).setContent(e).openOn(map);
   blase.once('remove', () => clearInterval(grussUhr));
   grussUhr = setInterval(() => { p.textContent = teile.slice(0, ++i + 1).join(' '); if (i === 3) { clearInterval(grussUhr); e.classList.add('da') } }, 800);
 }
@@ -125,6 +130,7 @@ function ordne() {
   const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / 25;
   for (const o of [...orte, ...bars].sort((a, b) => rang(b) - rang(a))) {
     const e = o.m.getElement(); if (!e) continue;
+    if (!passt(o) && o !== gewaehlt) { e.classList.add('zu'); e.classList.remove('sel', 'ohne'); e.tabIndex = -1; continue }
     e.classList.toggle('sel', o === gewaehlt); e.classList.toggle('alt', o !== gewaehlt && gehoert.has(o.id));
     o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0);
     // Name unter, rechts, links oder über dem Symbol: die erste freie Stelle zählt
@@ -263,6 +269,58 @@ function start() {
   if (navigator.mediaSession && self.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: o.name, artist: 'street.wise', album: stadt.name, artwork: [{src: new URL('lib/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png'}]});
 }
 
+// ---------- Suche, Filter, Standort-Knopf ----------
+const THEMEN = [['', 'All'], ['G', 'History'], ['A', 'Architecture & art'], ['K', 'Curious'], ['E', 'Food & drink'], ['B', 'Bars 🍻']];
+function filtere(f) {
+  filter = f; for (const b of $('filter').children) b.setAttribute('aria-pressed', b.dataset.f === f);
+  map.closePopup();
+  if (zustand === 'bereit' && !vonHand && standort !== 'offen') { const v = map.getCenter(), z = map.getZoom(); waehle(bester(), false); map.setView(v, z, {animate: false}) } else ordne();
+}
+for (const [f, t] of THEMEN) {
+  const b = Object.assign(document.createElement('button'), {type: 'button', textContent: t}); b.dataset.f = f;
+  b.onclick = () => { filtere(f); b.scrollIntoView({block: 'nearest', inline: 'nearest'}) }; $('filter').append(b);
+}
+// Sucht in englischem und deutschem Namen, ohne Rücksicht auf Umlaute und ß
+const glatt = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[^a-z0-9 ]/g, '');
+const ae = s => s.replace(/[äöüÄÖÜ]/g, c => c.toLowerCase().normalize('NFD')[0] + 'e');
+const kartei = [...orte, ...bars].map(o => ({o, n: glatt(o.name), alle: (t => glatt(t) + ' ' + glatt(ae(t)))([o.name, o.lokal, o.wiki].join(' '))}));
+let gefunden = [];
+function suche() {
+  const w = glatt($('feld').value).trim(); $('leer').hidden = !$('feld').value; $('treffer').hidden = !w; $('filter').hidden = $('mitte').hidden = !!w;
+  if (!w) { gefunden = []; return }
+  const teile = w.split(/ +/), rang = x => x.n.startsWith(w) ? 0 : (' ' + x.n).includes(' ' + w) ? 1 : 2;
+  gefunden = kartei.filter(x => teile.every(t => x.alle.includes(t))).sort((a, b) => rang(a) - rang(b) || a.n.localeCompare(b.n)).slice(0, 12).map(x => x.o);
+  $('treffer').replaceChildren(...gefunden.map(o => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.append(Object.assign(document.createElement('span'), {textContent: o.name}), Object.assign(document.createElement('small'), {textContent: standort === 'offen' ? THEMEN.find(t => t[0] === (o.thema || 'B'))[1] : strecke(rund(weit(o)), true)}));
+    b.onclick = () => nimm(o); return b;
+  }));
+  if (!gefunden.length) $('treffer').append(Object.assign(document.createElement('p'), {textContent: 'No place found. Try another name.'}));
+}
+function zu() { $('feld').value = ''; $('feld').blur(); suche() }
+function nimm(o) {
+  zu(); if (!passt(o)) filtere('');
+  if (o.thema) waehle(o, true); else { map.setView(o.pos, Math.max(stadt.zoom, map.getZoom()), {animate: false}); gruss(o) }
+}
+$('feld').addEventListener('input', suche);
+$('feld').addEventListener('keydown', e => { if (e.key === 'Escape') zu() });
+$('suche').addEventListener('submit', e => { e.preventDefault(); if (gefunden[0]) nimm(gefunden[0]) });
+$('leer').addEventListener('click', () => { zu(); $('feld').focus() });
+map.on('click dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
+
+let meldUhr = 0;
+function melde(t) { $('meldung').textContent = t; $('meldung').hidden = false; clearTimeout(meldUhr); meldUhr = setTimeout(() => { $('meldung').hidden = true }, 7000) }
+$('mitte').addEventListener('click', async () => {
+  const knopf = $('mitte'); if (knopf.classList.contains('sucht')) return;
+  $('meldung').hidden = true; knopf.classList.add('sucht'); geschoben = true;
+  try {
+    if (!setze(await hole())) { melde(`${T.andersWo}. Tap any place on the map and listen from where you are.`); return }
+    folge(); if (zustand === 'bereit' && !vonHand) waehle(bester(), false); else ordne();
+    map.setView(ich, Math.max(stadt.zoom, map.getZoom()));
+  } catch (e) { melde(e?.code === 1 ? 'I can’t see where you are. Allow location for this page in your browser settings.' : 'I couldn’t find your position. Try again outside.') }
+  finally { knopf.classList.remove('sucht') }
+});
+
 // ---------- Der eine Knopf ----------
 $('los').addEventListener('click', () => {
   if (zustand === 'spielt') { ton.pause(); pausiert() }
@@ -278,7 +336,7 @@ $('los').addEventListener('click', () => {
   else { gehoert.clear(); merke(); waehle(bester(), false) }
 });
 
-waehle(null, false);
+waehle(null, false); filtere('');
 document.fonts?.ready.then(ordne);
 // Wer den Standort schon einmal erlaubt hat, sieht sich sofort auf der Karte
 navigator.permissions?.query({name: 'geolocation'}).then(p => { if (p.state === 'granted' && zustand === 'bereit' && !gewaehlt) finde(false) }).catch(() => {});
