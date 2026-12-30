@@ -1,0 +1,194 @@
+[
+{
+"id": "bar-1",
+"name": "Biererei Bar & Vintage Cellar",
+"pos": [
+52.50066,
+13.4211
+]
+},
+{
+"id": "bar-2",
+"name": "Biererei Store",
+"pos": [
+52.50056,
+13.42224
+]
+},
+{
+"id": "bar-3",
+"name": "KASCHK by BRLO",
+"pos": [
+52.5284,
+13.40992
+]
+},
+{
+"id": "bar-4",
+"name": "Hopfenreich",
+"pos": [
+52.49954,
+13.43928
+]
+},
+{
+"id": "bar-5",
+"name": "Muted Horn",
+"pos": [
+52.48067,
+13.42628
+]
+},
+{
+"id": "bar-6",
+"name": "Protokoll Taproom",
+"pos": [
+52.51315,
+13.45707
+]
+},
+{
+"id": "bar-7",
+"name": "Hops & Barley",
+"pos": [
+52.509,
+13.4607
+]
+},
+{
+"id": "bar-8",
+"name": "Straßenbräu",
+"pos": [
+52.50554,
+13.46931
+]
+},
+{
+"id": "bar-9",
+"name": "Heidenpeters",
+"pos": [
+52.50196,
+13.43172
+]
+},
+{
+"id": "bar-10",
+"name": "BRLO Brwhouse",
+"pos": [
+52.5002,
+13.3737
+]
+},
+{
+"id": "bar-11",
+"name": "Mikkeller Berlin",
+"pos": [
+52.52952,
+13.40387
+]
+},
+{
+"id": "bar-12",
+"name": "Manifest Taproom",
+"pos": [
+52.53933,
+13.40845
+]
+},
+{
+"id": "bar-13",
+"name": "Eschenbräu",
+"pos": [
+52.54347,
+13.35949
+]
+},
+{
+"id": "bar-14",
+"name": "Birra",
+"pos": [
+52.53862,
+13.42345
+]
+},
+{
+"id": "bar-15",
+"name": "Vagabund Brauerei Kesselhaus",
+"pos": [
+52.55301,
+13.35949
+]
+},
+{
+"id": "bar-16",
+"name": "BRLO Charlottenburg",
+"pos": [
+52.50182,
+13.31068
+]
+},
+{
+"id": "bar-17",
+"name": "Das Lemke",
+"pos": [
+52.52328,
+13.40472
+]
+},
+{
+"id": "bar-18",
+"name": "Biermeisterei by Lemke",
+"pos": [
+52.52256,
+13.40794
+]
+},
+{
+"id": "bar-19",
+"name": "Schoppe Bräu Taproom",
+"pos": [
+52.49775,
+13.42473
+]
+},
+{
+"id": "bar-20",
+"name": "Straßenbräu Ausschank 2",
+"pos": [
+52.49721,
+13.43918
+]
+},
+{
+"id": "bar-21",
+"name": "Dolden Mädel",
+"pos": [
+52.48944,
+13.38584
+]
+},
+{
+"id": "bar-22",
+"name": "HERMAN Belgian Bar",
+"pos": [
+52.5324,
+13.41216
+]
+},
+{
+"id": "bar-23",
+"name": "Mauerwerk",
+"pos": [
+52.52563,
+13.33293
+]
+},
+{
+"id": "bar-24",
+"name": "BRLO Chicken & Beer",
+"pos": [
+52.50175,
+13.34127
+]
+}
+]

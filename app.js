@@ -93,6 +93,24 @@ for (const o of orte) {
   o.m.getElement()?.setAttribute('aria-label', o.name);
 }
 const punkt = L.marker(ich, {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', iconSize: [64, 64]})});
+// Silvestergruß: Craft-Beer-Bars von Wegbier. Antippen zählt herunter, die laufende Geschichte spielt weiter.
+// Zum Entfernen: diesen Block, bars.json und [...orte, ...bars] in ordne() löschen.
+const bars = await lade('bars.json').catch(() => []);
+for (const b of bars) {
+  Object.assign(b, {rand: [b.pos], g: 14, w: 8});
+  b.m = L.marker(b.pos, {icon: L.divIcon({className: 'ort bar', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h9v12H6zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 1-4.5 3.5 3.5 0 0 1 6 0A2.5 2.5 0 0 1 15 8M9 12v4M12 12v4"/></svg></i><b>${esc(b.name)}</b></div>`}), alt: b.name, riseOnHover: true}).addTo(map);
+  b.m.getElement()?.setAttribute('aria-label', b.name);
+  b.m.on('click', () => gruss(b));
+}
+let grussUhr = 0;
+function gruss(b) {
+  clearInterval(grussUhr); let i = 0;
+  const teile = ['3…', '2…', '1…', 'Happy New Year!!! ❤️'], e = document.createElement('div'), p = document.createElement('p');
+  e.append(Object.assign(document.createElement('b'), {textContent: b.name}), p); p.textContent = teile[0]; p.setAttribute('role', 'status');
+  const blase = L.popup({className: 'gruss', offset: [0, -14], closeButton: false, minWidth: 210, maxWidth: 260, autoPanPadding: [16, 70]}).setLatLng(b.pos).setContent(e).openOn(map);
+  blase.once('remove', () => clearInterval(grussUhr));
+  grussUhr = setInterval(() => { p.textContent = teile.slice(0, ++i + 1).join(' '); if (i === 3) { clearInterval(grussUhr); e.classList.add('da') } }, 800);
+}
 function zeigePunkt(art) {
   standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
   if (art === 'echt') punkt.dragging.disable(); else punkt.dragging.enable();
@@ -105,7 +123,7 @@ function ordne() {
   const z = map.getZoom(), belegt = [], me = map.project(ich, z);
   if (map.hasLayer(punkt)) belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]);
   const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / 25;
-  for (const o of [...orte].sort((a, b) => rang(b) - rang(a))) {
+  for (const o of [...orte, ...bars].sort((a, b) => rang(b) - rang(a))) {
     const e = o.m.getElement(); if (!e) continue;
     e.classList.toggle('sel', o === gewaehlt); e.classList.toggle('alt', o !== gewaehlt && gehoert.has(o.id));
     o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0);
@@ -118,7 +136,10 @@ function ordne() {
     let lage = Object.keys(lagen).find(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]));
     if (lage === undefined && o === gewaehlt) lage = '';
     for (const l of ['re', 'li', 'ob']) e.classList.toggle(l, l === lage);
-    e.classList.toggle('zu', lage === undefined); e.tabIndex = lage === undefined ? -1 : 0;
+    // Bars bleiben immer sichtbar, notfalls ohne Namen
+    const bar = bars.includes(o), zu = lage === undefined && !bar;
+    e.classList.toggle('ohne', lage === undefined && bar); if (bar) o.m.setZIndexOffset(-500);
+    e.classList.toggle('zu', zu); e.tabIndex = zu ? -1 : 0;
     if (lage !== undefined) belegt.push(lagen[lage]);
   }
 }
