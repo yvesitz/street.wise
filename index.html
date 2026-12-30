@@ -41,6 +41,11 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .ort b{position:absolute;left:0;top:20px;transform:translateX(-50%);width:max-content;max-width:124px;font-size:14px;line-height:16px;font-weight:700;text-align:center;color:var(--ink);text-shadow:0 0 2px #fbf9f5,0 0 2px #fbf9f5,0 0 3px #fbf9f5,0 0 4px #fbf9f5,0 0 5px #fbf9f5}
 .ort.alt i{background:var(--land);color:var(--ink)}
 .ort.alt b{font-weight:500;color:var(--soft)}
+.ort.bar i{background:#ffc53d;border-color:#ffc53d;color:var(--ink)}
+.gruss .leaflet-popup-content-wrapper{border-radius:18px;box-shadow:0 10px 24px rgba(43,33,27,.22);color:var(--ink)}
+.gruss .leaflet-popup-content{margin:14px 18px 16px;font:500 17px/1.4 "Albert Sans",system-ui,sans-serif;text-align:center}
+.gruss b{font-size:14px;color:var(--soft)}
+.gruss p{margin:4px 0 0;min-height:56px;display:grid;place-items:center;font-size:20px;line-height:28px;font-weight:800}
 .ort.sel i{left:-22px;top:-22px;width:44px;height:44px;border-radius:13px;background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 4px #fff}
 .ort.sel svg{width:28px;height:28px}
 .ort.sel b{top:28px;max-width:160px;font-size:16px;line-height:18px;font-weight:800}
@@ -50,7 +55,7 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .ort.sel.re b{left:31px}.ort.sel.li b{right:31px}.ort.sel.ob b{bottom:28px}
 .ort:focus-visible{outline:none}
 .ort:focus-visible i{outline:3px solid var(--blue);outline-offset:4px}
-.ort.zu{visibility:hidden}
+.ort.zu,.ort.ohne b{visibility:hidden}
 .ich{display:grid!important;place-items:center;border-radius:50%;background:rgba(18,87,214,.2);cursor:grab}
 .ich::after{content:"";width:28px;height:28px;border-radius:50%;background:var(--blue);border:5px solid #fff}
 .ich:focus-visible{outline:3px solid var(--blue)}
