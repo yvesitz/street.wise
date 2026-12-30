@@ -109,12 +109,28 @@ for (const b of bars) {
 }
 let grussUhr = 0;
 function gruss(b) {
-  clearInterval(grussUhr); let i = 0;
-  const teile = ['3…', '2…', '1…', 'Happy New Year!!! ❤️'], e = document.createElement('div'), p = document.createElement('p');
-  e.append(Object.assign(document.createElement('b'), {textContent: b.name}), p); p.textContent = teile[0]; p.setAttribute('role', 'status');
-  const blase = L.popup({className: 'gruss', offset: [0, -14], closeButton: false, minWidth: 210, maxWidth: 260, autoPanPadding: [16, 130]}).setLatLng(b.pos).setContent(e).openOn(map);
-  blase.once('remove', () => clearInterval(grussUhr));
-  grussUhr = setInterval(() => { p.textContent = teile.slice(0, ++i + 1).join(' '); if (i === 3) { clearInterval(grussUhr); e.classList.add('da') } }, 800);
+  clearInterval(grussUhr); let i = 0; geschoben = true;        // sonst schiebt die laufende Geschichte die Karte wieder weg
+  const e = document.createElement('div'), p = document.createElement('p');
+  // Der ganze Text steht von Anfang an da, nur unsichtbar. So hat die Blase sofort ihre volle Größe.
+  const teile = ['3…', '2…', '1…', 'Happy New Year!!! ❤️'].map((t, n) => Object.assign(document.createElement('span'), {textContent: t, className: n ? 'spaeter' : ''}));
+  p.append(teile[0], ' ', teile[1], ' ', teile[2], document.createElement('br'), teile[3]); p.setAttribute('aria-label', '3, 2, 1, Happy New Year!');
+  e.append(Object.assign(document.createElement('b'), {textContent: b.name}), p);
+  const breit = Math.min(250, innerWidth - 80);
+  const blase = L.popup({className: 'gruss', offset: [0, -14], closeButton: false, minWidth: breit, maxWidth: breit, autoPan: false}).setLatLng(b.pos).setContent(e).openOn(map);
+  blase.once('remove', () => { clearInterval(grussUhr); document.body.classList.remove('eng') });
+  freiraum(blase.getElement());
+  grussUhr = setInterval(() => { teile[++i].className = ''; if (i === 3) clearInterval(grussUhr) }, 800);
+}
+// Schiebt die Karte so, dass die Blase ganz zwischen Filterleiste, Standort-Knopf und Textkarte passt
+function freiraum(e) {
+  map.stop(); const r = e.getBoundingClientRect(), rand = 12; let unten = $(($('karte').hidden ? 'los' : 'karte')).getBoundingClientRect().top - rand;
+  let oben = $('mitte').getBoundingClientRect().bottom + rand; if (unten - oben < r.height + 14) {
+    // Sehr kleines Display: Textkarte und Standort-Knopf machen kurz Platz
+    document.body.classList.add('eng'); oben = $('oben').getBoundingClientRect().bottom; unten = $('los').getBoundingClientRect().top - rand;
+  }
+  const x = r.left < rand ? r.left - rand : r.right > innerWidth - rand ? r.right - innerWidth + rand : 0;
+  const y = r.top < oben ? r.top - oben : r.bottom > unten ? Math.min(r.bottom - unten, r.top - oben) : 0;
+  if (x || y) map.panBy([x, y], {animate: true, duration: .25});
 }
 function zeigePunkt(art) {
   standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
