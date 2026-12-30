@@ -64,6 +64,14 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 #unten>*{pointer-events:auto}
 #karte{position:relative;width:min(342px,100%);background:#fff;border-radius:18px;padding:16px 20px 18px;box-shadow:0 10px 24px rgba(43,33,27,.22)}
 #karte h2{margin:0;font-size:22px;line-height:28px;font-weight:800;text-wrap:balance}
+#kopf{display:flex;align-items:flex-start;margin-right:-12px}
+#kopf h2{flex:1}
+#kopf button{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-6px 0;padding:0;border:0;border-radius:20px;background:none;color:var(--soft);cursor:pointer}
+#kopf button:focus-visible{outline:3px solid var(--blue)}
+#kopf svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#karte.klein{padding:12px 20px;cursor:pointer}
+#karte.klein h2{font-size:18px}
+.klein #text,.klein #quellen{display:none}
 #text{margin:4px 0 0;max-height:min(150px,26vh);overflow-y:auto}
 #text p{margin:0 0 8px}#text p:last-child{margin:0}
 .lesen #text{max-height:clamp(110px,calc(100vh - 490px),300px);max-height:clamp(110px,calc(100dvh - 490px),300px);padding-bottom:22px;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
@@ -120,7 +128,7 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 <p id="meldung" role="status" hidden></p>
 <p id="test">Test version</p>
 <div id="unten">
-<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><h2 id="titel"></h2><div id="text" role="status"></div><p id="quellen" hidden></p></section>
+<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><div id="kopf"><h2 id="titel"></h2><button id="auf" type="button" aria-label="Show the text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="schliessen" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div id="text" role="status"></div><p id="quellen" hidden></p></section>
 <div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button></div>
 </div>
 <script src="lib/leaflet.js"></script>

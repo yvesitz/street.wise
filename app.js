@@ -191,30 +191,41 @@ function knopf(z, wort, bild) {
   $('los').classList.toggle('breit', z !== 'bereit');
   if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' }
 }
+// Die Textkarte lässt sich verkleinern (nur der Name bleibt) oder schließen. Der Ton läuft dabei weiter.
+let klein = false, weg = false;
+function groesse() {
+  $('karte').classList.toggle('klein', klein); if (weg) $('karte').hidden = true;
+  $('auf').hidden = !klein; spitze();
+}
+function oeffne() { klein = weg = false; if (zustand === 'spielt' || zustand === 'pause') { zeile = -1; tick() } groesse(); if (gewaehlt) zeige(gewaehlt) }
+function schliesse() {
+  if (zustand === 'spielt' || zustand === 'pause' || zustand === 'sucht') { weg = true; groesse(); return }
+  const v = map.getCenter(), z = map.getZoom(); waehle(naechster(), false); karte(null); map.setView(v, z, {animate: false});
+}
 // lesen: der ganze Text zum Scrollen, die erste Zeile ist die Entfernung
 function karte(titel, absaetze, quellen, lesen) {
   $('karte').classList.toggle('lesen', !!lesen);
   if (titel === null) { $('karte').hidden = true; return }
-  $('karte').hidden = false; $('titel').textContent = titel;
+  $('karte').hidden = weg; $('titel').textContent = titel;
   $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
   const q = $('quellen'); q.hidden = !quellen?.length;
   if (quellen?.length) {
     q.replaceChildren(T.quellen);
     quellen.forEach(([n, u], i) => { if (!/^https?:\/\//.test(u)) return; if (i) q.append(', '); q.append(Object.assign(document.createElement('a'), {textContent: n, href: u, target: '_blank', rel: 'noopener'})) });
   }
-  spitze();
+  groesse();
 }
 const wo = o => { if (standort === 'offen') return T.bereit; const d = weit(o); return d < 8 ? T.da : T.weg(rund(d), richtung(o)) };
 function waehle(o, hand) {
-  if (hand && o === gewaehlt && zustand !== 'bereit') return;
-  halt(); gewaehlt = o; vonHand = hand; ordne();
+  if (hand && o === gewaehlt && zustand !== 'bereit') { oeffne(); return }
+  halt(); klein = false; gewaehlt = o; vonHand = hand; ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
   if (hand || weit(o) > UMKREISE.at(-1)) { karte(o.name, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true); zeige(o) } else karte(null);
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
 const naechster = () => standort === 'offen' ? null : bester();
-function halt() { lauf++; clearInterval(uhr); clearTimeout(geduld); ton.pause() }
+function halt() { lauf++; weg = false; clearInterval(uhr); clearTimeout(geduld); ton.pause() }
 
 // ---------- Standort ----------
 const rahmen = L.latLngBounds(...stadt.grenzen);
@@ -235,7 +246,7 @@ function folge() {
 }
 function rahme() { if (gewaehlt && weit(gewaehlt) < 300) map.setView([ich[0] * .25 + gewaehlt.pos[0] * .75, ich[1] * .25 + gewaehlt.pos[1] * .75], Math.max(stadt.zoom, map.getZoom())) }
 async function finde(spielen) {
-  halt(); const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
+  halt(); klein = false; const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
   try {
     const p = await hole(); if (id !== lauf) return;
     if (!setze(p)) { knopf('bereit', T.was, 'play'); karte(T.andersWo, [T.andersWoText]); return }
@@ -268,7 +279,7 @@ function tick() {
 function spielt() { if (zustand !== 'spielt') { clearTimeout(geduld); knopf('spielt', T.pause, 'pause'); clearInterval(uhr); uhr = setInterval(tick, 300); tick() } }
 function pausiert() { if (zustand === 'spielt') { clearInterval(uhr); knopf('pause', T.weiter, 'play'); tick() } }
 function fertigGehoert() { clearInterval(uhr); gehoert.add(gewaehlt.id); merke(); waehle(naechster(), false) }
-function nurText() { halt(); knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
+function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
 
 function start() {
   const o = gewaehlt; geschoben = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
@@ -324,7 +335,13 @@ $('feld').addEventListener('input', suche);
 $('feld').addEventListener('keydown', e => { if (e.key === 'Escape') zu() });
 $('suche').addEventListener('submit', e => { e.preventDefault(); if (gefunden[0]) nimm(gefunden[0]) });
 $('leer').addEventListener('click', () => { zu(); $('feld').focus() });
-map.on('click dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
+map.on('dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
+map.on('click', () => {
+  if (!$('treffer').hidden) return zu(); $('feld').blur();
+  if (!$('karte').hidden) { klein = true; groesse() }
+});
+$('schliessen').addEventListener('click', e => { e.stopPropagation(); schliesse() });
+$('karte').addEventListener('click', () => { if (klein) oeffne() });
 
 let meldUhr = 0;
 function melde(t) { $('meldung').textContent = t; $('meldung').hidden = false; clearTimeout(meldUhr); meldUhr = setTimeout(() => { $('meldung').hidden = true }, 7000) }
