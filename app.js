@@ -1,0 +1,262 @@
+// street.wise: Karte, Standort, Auswahl, Vorlesen
+// Alles, was zu einer Stadt gehört, steht in stadt.json, orte.json, geschichten-en.json und dem Ordner m
+// (Kartenbilder, durchgezählt in der Reihenfolge von stadt.json)
+(async () => {
+const $ = id => document.getElementById(id);
+// Entfernung in Worten: bis 1 km in Metern, darüber in Kilometern
+const strecke = (m, kurz) => m < 950 ? `${m} ${kurz ? 'm' : 'metres'}` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} ${kurz ? 'km' : 'kilometres'}`;
+const T = {
+  was: 'What’s here?', hoeren: 'Listen', pause: 'Pause', weiter: 'Resume', laedt: 'Loading …', vorn: 'Start over', findet: 'Finding you …',
+  weg: (m, r) => `${strecke(m, true)} away, to the ${r}`, da: 'You are right here.',
+  himmel: ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'],
+  fern: (m, r) => `Just so you know: this place is a bit further away, about ${strecke(m)} to the ${r}.`,
+  quellen: 'Sources: ', stumm: 'No sound is possible here right now. You can read the story.', bereit: 'Tap Listen to hear the story.',
+  alles: 'You have heard everything here. “Start over” begins again.', fehler: 'That did not work. Check your connection and try again.',
+  keinOrt: 'I can’t see where you are', keinOrtText: 'Allow location for this page in your browser settings. Or tap any place on the map, or drag the blue dot to where you are.',
+  langsam: 'I couldn’t find your position. Try again outside, tap any place on the map, or drag the blue dot to where you are.',
+  andersWo: 'You’re not in Berlin right now', andersWoText: 'No problem. Tap any place on the map and listen from where you are.',
+  ich: 'Your position', ichZiehen: 'Your position, draggable'
+};
+
+// ---------- Regeln der Auswahl ----------
+const UMKREISE = [150, 400, 1000];          // Meter, der Reihe nach
+const NAEHE = 60;                           // Punkte für Nähe. Dazu kommen Geschichte (g, bis 25) und Bedeutung (w, bis 15)
+
+const lade = async datei => { const r = await fetch(datei); if (!r.ok) throw Error(datei); return r.json() };
+let stadt, orte, texte;
+try { [stadt, orte, texte] = await Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json'].map(lade)) }
+catch { $('karte').hidden = false; $('titel').textContent = 'street.wise'; $('text').textContent = T.fehler; $('los').onclick = () => location.reload(); return }
+
+// Standort: 'offen' (noch nicht gefragt), 'echt' (vom Gerät) oder 'gezogen' (Punkt von Hand gesetzt)
+let standort = 'offen', ich = stadt.start.slice(), gehoert = new Set();
+try { gehoert = new Set(JSON.parse(localStorage.getItem('gehoert') || '[]')) } catch {}
+const merke = () => { try { localStorage.setItem('gehoert', JSON.stringify([...gehoert])) } catch {} };
+
+const KX = 111320 * Math.cos(stadt.start[0] * Math.PI / 180), KY = 111200;
+const xy = p => [(p[1] - ich[1]) * KX, (p[0] - ich[0]) * KY];
+// Entfernung bis zur Außenwand. Wer auf dem Platz oder im Gebäude steht, ist 0 m entfernt.
+function weit(o) {
+  const q = o.rand.map(xy);
+  if (q.length === 1) return Math.hypot(...q[0]);
+  let d = Infinity, innen = false;
+  for (let i = 0; i < q.length - 1; i++) {
+    const [ax, ay] = q[i], [bx, by] = q[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+    d = Math.min(d, Math.hypot(ax + t * dx, ay + t * dy));
+    if ((ay > 0) !== (by > 0) && 0 < (bx - ax) * -ay / (by - ay) + ax) innen = !innen;
+  }
+  const zu = o.rand[0][0] === o.rand.at(-1)[0] && o.rand[0][1] === o.rand.at(-1)[1];
+  return innen && zu ? 0 : d;
+}
+const richtung = o => { const [x, y] = xy(o.pos); return T.himmel[Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8] };
+const rund = m => m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
+function bester() {
+  for (const lim of UMKREISE) {
+    const k = orte.filter(o => !gehoert.has(o.id)).map(o => ({o, d: weit(o)})).filter(x => x.d <= lim)
+      .map(x => ({...x, p: NAEHE * (1 - x.d / lim) + x.o.g + x.o.w})).sort((a, b) => b.p - a.p);
+    if (k.length) return k[0].o;
+  }
+  // Weit weg von allem: Gibt es im größten Umkreis gar keinen Ort, zählt der nächste überhaupt
+  if (orte.some(o => weit(o) <= UMKREISE.at(-1))) return null;
+  return orte.filter(o => !gehoert.has(o.id)).sort((a, b) => weit(a) - weit(b))[0] || null;
+}
+
+// ---------- Karte ----------
+const grenzen = L.latLngBounds(...stadt.grenzen);
+const map = L.map('map', {center: ich, zoom: stadt.zoom, minZoom: stadt.zoomMin, maxZoom: 19, zoomControl: false, maxBounds: grenzen.pad(.12), maxBoundsViscosity: .8, attributionControl: false});
+L.control.attribution({prefix: false}).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors').addTo(map);
+// Rund um die Orte gibt es feine Kacheln, dazwischen gröbere. Wo eine feine fehlt, wird die nächstgröbere vergrößert gezeigt.
+let nr = 0;
+const da = Object.fromEntries(Object.entries(stadt.kacheln).map(([z, l]) => [z, new Map(l.split(' ').map(k => [k, ++nr]))]));
+new (L.GridLayer.extend({createTile(c, fertigGeladen) {
+  const f = document.createElement('div'), s = stadt.kachel; let {x, y, z} = c, n = 1;
+  while (z > 11 && !da[z]?.has(x + '_' + y)) { x >>= 1; y >>= 1; z--; n *= 2 }
+  f.style.overflow = 'hidden';
+  const bildNr = da[z]?.get(x + '_' + y);
+  if (!bildNr) { setTimeout(() => fertigGeladen(null, f)); return f }
+  const b = new Image(); b.alt = ''; b.onload = () => fertigGeladen(null, f); b.onerror = e => fertigGeladen(e, f);
+  Object.assign(b.style, {position: 'absolute', width: s * n + 'px', height: s * n + 'px', left: -(c.x - x * n) * s + 'px', top: -(c.y - y * n) * s + 'px', maxWidth: 'none'});
+  b.src = `m/${bildNr}.webp`; f.append(b); return f;
+}}))({tileSize: stadt.kachel, minZoom: stadt.zoomMin, maxZoom: 19, bounds: grenzen, keepBuffer: 1}).addTo(map);
+
+const SYMBOL = {
+  G: '<path d="M4 21h16M5 9l7-5 7 5zM7 9v9M12 9v9M17 9v9"/>',
+  A: '<path d="M4 21V11a8 8 0 0 1 16 0v10M9 21v-8a3 3 0 0 1 6 0v8M3 21h18"/>',
+  K: '<path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/>',
+  E: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8"/>'
+};
+let gewaehlt = null, vonHand = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+for (const o of orte) {
+  o.m = L.marker(o.pos, {icon: L.divIcon({className: 'ort', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true}).addTo(map);
+  o.m.on('click', () => waehle(o, true));
+  o.m.getElement()?.setAttribute('aria-label', o.name);
+}
+const punkt = L.marker(ich, {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', iconSize: [64, 64]})});
+function zeigePunkt(art) {
+  standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
+  if (art === 'echt') punkt.dragging.disable(); else punkt.dragging.enable();
+  punkt.getElement()?.setAttribute('aria-label', art === 'echt' ? T.ich : T.ichZiehen);
+}
+punkt.on('dragend', () => { const p = punkt.getLatLng(); ich = [p.lat, p.lng]; standort = 'gezogen'; if (zustand === 'bereit') waehle(bester(), false) });
+
+// Jeder sichtbare Ort trägt seinen Namen. Wo es zu eng ist, tauchen weitere erst beim Reinzoomen auf.
+function ordne() {
+  const z = map.getZoom(), belegt = [], me = map.project(ich, z);
+  if (map.hasLayer(punkt)) belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]);
+  const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / 25;
+  for (const o of [...orte].sort((a, b) => rang(b) - rang(a))) {
+    const e = o.m.getElement(); if (!e) continue;
+    e.classList.toggle('sel', o === gewaehlt); e.classList.toggle('alt', o !== gewaehlt && gehoert.has(o.id));
+    o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0);
+    // Name unter, rechts, links oder über dem Symbol: die erste freie Stelle zählt
+    const n = e.querySelector('b'), p = map.project(o.pos, z), k = o === gewaehlt ? 25 : 20, bw = n.offsetWidth, bh = n.offsetHeight;
+    const lagen = {
+      '': [p.x - Math.max(k, bw / 2 + 3), p.y - k, p.x + Math.max(k, bw / 2 + 3), p.y + k + bh + 4],
+      re: [p.x - k, p.y - k, p.x + k + bw + 8, p.y + k], li: [p.x - k - bw - 8, p.y - k, p.x + k, p.y + k],
+      ob: [p.x - Math.max(k, bw / 2 + 3), p.y - k - bh - 4, p.x + Math.max(k, bw / 2 + 3), p.y + k]};
+    let lage = Object.keys(lagen).find(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]));
+    if (lage === undefined && o === gewaehlt) lage = '';
+    for (const l of ['re', 'li', 'ob']) e.classList.toggle(l, l === lage);
+    e.classList.toggle('zu', lage === undefined); e.tabIndex = lage === undefined ? -1 : 0;
+    if (lage !== undefined) belegt.push(lagen[lage]);
+  }
+}
+function spitze() {
+  if ($('karte').hidden) return;
+  if (!gewaehlt) { $('spitze').style.visibility = 'hidden'; return }
+  const k = $('karte').getBoundingClientRect(), a = map.getContainer().getBoundingClientRect(), p = map.latLngToContainerPoint(gewaehlt.pos);
+  const x = p.x + a.left - k.left, y = p.y + a.top, ok = x > 30 && x < k.width - 30 && y < k.top && y > k.top - 90;
+  $('spitze').style.visibility = ok ? '' : 'hidden'; $('spitze').style.left = x + 'px';
+}
+// Rückt den Ort so ins Bild, dass er direkt über der Textkarte steht
+function zeige(o) {
+  const z = Math.max(stadt.zoom, map.getZoom()), h = map.getSize().y, oben = $('karte').hidden ? h * .48 : $('karte').getBoundingClientRect().top - map.getContainer().getBoundingClientRect().top - 42 - (o.m.getElement()?.querySelector('b').offsetHeight || 20);
+  const y = Math.max(90, oben), c = map.unproject(map.project(o.pos, z).add([0, h / 2 - y]), z);
+  map.setView(c, z, {animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
+}
+let geschoben = false;
+map.on('dragstart', () => { geschoben = true }); map.on('zoomend', ordne); map.on('move zoomend', spitze); addEventListener('resize', () => { map.invalidateSize(); spitze() });
+
+// ---------- Knopf und Textkarte ----------
+let zustand = 'bereit', lauf = 0;
+const BILD = {play: 'M8 4.5 20 12 8 19.5z', pause: 'M8 5v14M16 5v14', stopp: 'M7 7h10v10H7z', neu: 'M8 4.5 20 12 8 19.5z'};
+function knopf(z, wort, bild) {
+  zustand = z; $('wort').textContent = wort; $('bild').setAttribute('d', BILD[bild]);
+  const aktiv = z === 'spielt' || z === 'pause';
+  $('los').classList.toggle('laeuft', aktiv || z === 'sucht'); $('los').classList.toggle('sucht', z === 'sucht');
+  $('los').classList.toggle('breit', z !== 'bereit');
+  if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' }
+}
+function karte(titel, absaetze, quellen) {
+  if (titel === null) { $('karte').hidden = true; return }
+  $('karte').hidden = false; $('titel').textContent = titel;
+  $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
+  const q = $('quellen'); q.hidden = !quellen?.length;
+  if (quellen?.length) {
+    q.replaceChildren(T.quellen);
+    quellen.forEach(([n, u], i) => { if (!/^https?:\/\//.test(u)) return; if (i) q.append(', '); q.append(Object.assign(document.createElement('a'), {textContent: n, href: u, target: '_blank', rel: 'noopener'})) });
+  }
+  spitze();
+}
+const wo = o => { if (standort === 'offen') return T.bereit; const d = weit(o); return d < 8 ? T.da : T.weg(rund(d), richtung(o)) };
+function waehle(o, hand) {
+  if (hand && o === gewaehlt && zustand !== 'bereit') return;
+  halt(); gewaehlt = o; vonHand = hand; ordne();
+  if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
+  knopf('bereit', hand ? T.hoeren : T.was, 'play');
+  if (hand || weit(o) > UMKREISE.at(-1)) { karte(o.name, [wo(o)]); zeige(o) } else karte(null);
+}
+// Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
+const naechster = () => standort === 'offen' ? null : bester();
+function halt() { lauf++; clearInterval(uhr); if (syn) { syn.resume(); syn.cancel() } }
+
+// ---------- Standort ----------
+const rahmen = L.latLngBounds(...stadt.grenzen);
+let wache = null;
+const hole = () => new Promise((ja, nein) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ja, nein, {enableHighAccuracy: true, timeout: 12000, maximumAge: 20000}) : nein({code: 1}));
+function setze(p) {
+  const neu = [p.coords.latitude, p.coords.longitude]; if (!rahmen.contains(neu)) return false;
+  ich = neu; zeigePunkt('echt'); return true;
+}
+// Folgt dem Standort. Der Vorschlag wechselt nur, solange nichts läuft und nichts von Hand gewählt ist.
+function folge() {
+  if (wache !== null) return; let zuletzt = ich;
+  wache = navigator.geolocation.watchPosition(p => {
+    if (standort !== 'echt' || !setze(p)) return;
+    if (map.distance(zuletzt, ich) < 20) return; zuletzt = ich;
+    if (zustand === 'bereit' && !vonHand) { const o = bester(); if (o !== gewaehlt) waehle(o, false); else ordne() }
+  }, () => {}, {enableHighAccuracy: true, maximumAge: 10000});
+}
+function rahme() { if (gewaehlt && weit(gewaehlt) < 300) map.setView([ich[0] * .25 + gewaehlt.pos[0] * .75, ich[1] * .25 + gewaehlt.pos[1] * .75], Math.max(stadt.zoom, map.getZoom())) }
+async function finde(spielen) {
+  halt(); const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
+  try {
+    const p = await hole(); if (id !== lauf) return;
+    if (!setze(p)) { knopf('bereit', T.was, 'play'); karte(T.andersWo, [T.andersWoText]); return }
+    folge(); waehle(bester(), false);
+    if (!gewaehlt) return; rahme(); if (spielen) start();
+  } catch (e) {
+    if (id !== lauf) return;
+    zeigePunkt('gezogen'); standort = 'offen'; map.setView(ich, Math.max(stadt.zoom, map.getZoom())); ordne();
+    knopf('bereit', T.was, 'play'); karte(T.keinOrt, [e?.code === 1 ? T.keinOrtText : T.langsam]);
+  }
+}
+
+// ---------- Vorlesen mit der Stimme des Geräts ----------
+var uhr = 0, syn = self.speechSynthesis;
+let zeilen = [], dauer = [], vorher = 0, seit = 0, zeile = 0, aktuell = null;
+const uhrzeit = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function tick() {
+  const summe = dauer.reduce((a, b) => a + b, 0), war = dauer.slice(0, zeile).reduce((a, b) => a + b, 0) + Math.min(dauer[zeile] || 0, vorher + (seit ? (performance.now() - seit) / 1000 : 0));
+  $('voll').style.width = Math.min(100, war / summe * 100) + '%';
+  // Lange Absätze laufen beim Vorlesen mit
+  const x = $('text'), rest = x.scrollHeight - x.clientHeight, anteil = (war - dauer.slice(0, zeile).reduce((a, b) => a + b, 0)) / (dauer[zeile] || 1);
+  if (rest > 4 && !x.matches(':hover')) x.scrollTo({top: rest * Math.max(0, Math.min(1, (anteil - .3) / .6)), behavior: 'smooth'});
+  $('zeit').textContent = uhrzeit(Math.max(0, summe - war));
+}
+function absatz(i) { zeile = i; vorher = 0; seit = performance.now(); karte(gewaehlt.name, [zeilen[i]], aktuell.quellen); if (!geschoben) zeige(gewaehlt); tick() }
+function spielt() { if (zustand !== 'spielt') { seit = performance.now(); knopf('spielt', T.pause, 'pause'); clearInterval(uhr); uhr = setInterval(tick, 400); tick() } }
+function pausiert() { if (zustand === 'spielt') { vorher += (performance.now() - seit) / 1000; seit = 0; clearInterval(uhr); knopf('pause', T.weiter, 'play'); tick() } }
+function fertigGehoert() { clearInterval(uhr); gehoert.add(gewaehlt.id); merke(); waehle(naechster(), false) }
+function nurText(hinweis) { clearInterval(uhr); knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [hinweis, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
+
+function start() {
+  const o = gewaehlt; geschoben = false; halt(); const id = lauf; aktuell = texte[o.id];
+  const d = standort === 'offen' ? 0 : weit(o);
+  zeilen = [...(d > 150 ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
+  dauer = zeilen.map(z => z.split(/\s+/).length * .42 + .4); zeile = 0; vorher = 0; seit = 0;
+  karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o);
+  if (!syn || !self.SpeechSynthesisUtterance) return nurText(T.stumm);
+  knopf('sucht', T.laedt, 'stopp'); let los = false;
+  const v = syn.getVoices().filter(s => s.lang.toLowerCase().startsWith('en')), st = v.find(s => /premium|enhanced|natural|google/i.test(s.name)) || v.find(s => s.default) || v[0];
+  const naechste = i => {
+    if (id !== lauf) return; if (i >= zeilen.length) return fertigGehoert();
+    const u = new SpeechSynthesisUtterance(zeilen[i]); u.lang = st?.lang || 'en-GB'; if (st) u.voice = st;
+    u.onstart = () => { if (id === lauf) { los = true; absatz(i); spielt() } };
+    u.onend = () => naechste(i + 1); u.onerror = () => { if (id === lauf) nurText(T.stumm) };
+    self.satz = u; syn.speak(u);        // festhalten, sonst räumt mancher Browser den Satz mitten im Lesen weg
+  };
+  naechste(0); setTimeout(() => { if (!los && id === lauf) { halt(); nurText(T.stumm) } }, 6000);
+}
+
+// ---------- Der eine Knopf ----------
+$('los').addEventListener('click', () => {
+  if (zustand === 'spielt') { syn.pause(); pausiert() }
+  else if (zustand === 'pause') { syn.resume(); spielt() }
+  else if (zustand === 'sucht') { if (gewaehlt) waehle(gewaehlt, true); else waehle(null, false) }
+  else if (zustand === 'gelesen') fertigGehoert();
+  else if (gewaehlt) start();
+  else if (standort === 'offen') {
+    // Handys erlauben Ton nur direkt nach dem Tippen, darum hier schon einmal stumm anstoßen
+    finde(true); if (syn && self.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u) }
+  }
+  else { gehoert.clear(); merke(); waehle(bester(), false) }
+});
+addEventListener('pagehide', () => syn?.cancel());
+
+waehle(null, false);
+document.fonts?.ready.then(ordne);
+// Wer den Standort schon einmal erlaubt hat, sieht sich sofort auf der Karte
+navigator.permissions?.query({name: 'geolocation'}).then(p => { if (p.state === 'granted' && zustand === 'bereit' && !gewaehlt) finde(false) }).catch(() => {});
+})();

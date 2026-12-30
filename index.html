@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>street.wise – one button, one story. Berlin audio guide</title>
+<meta name="description" content="Press one button and hear the story of the place in front of you. 127 places in Berlin, free, no sign-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbf9f5">
+<meta property="og:title" content="street.wise">
+<meta property="og:description" content="One button. The story of the place in front of you. 127 places in Berlin.">
+<meta property="og:image" content="https://yvesitz.github.io/street.wise/lib/preview.png">
+<link rel="icon" href="lib/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="lib/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+@font-face{font-family:"Albert Sans";font-weight:500;font-display:swap;src:url(lib/albert-sans-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
+@font-face{font-family:"Albert Sans";font-weight:500;font-display:swap;src:url(lib/albert-sans-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Albert Sans";font-weight:700;font-display:swap;src:url(lib/albert-sans-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
+@font-face{font-family:"Albert Sans";font-weight:700;font-display:swap;src:url(lib/albert-sans-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
+@font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+
+:root{color-scheme:light;--land:#fbf9f5;--ink:#2b211b;--soft:#5b5048;--red:#c9281a;--deep:#7d140a;--blue:#1257d6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","Segoe UI",system-ui,sans-serif}
+#map{position:absolute;inset:0;background:var(--land);font:inherit;z-index:0}
+.leaflet-container .leaflet-control-attribution{background:var(--land);color:var(--soft);font-size:12px;padding:3px 8px;border-radius:8px 0 0 0}
+.leaflet-container .leaflet-control-attribution a{color:var(--soft);text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.ort{width:0!important;height:0!important;overflow:visible!important}
+.ort>div{position:absolute;left:0;top:0;width:0;height:0;cursor:pointer}
+.ort i{position:absolute;left:-18px;top:-18px;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--ink);color:#fff;border:2px solid var(--ink)}
+.ort svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ort b{position:absolute;left:0;top:20px;transform:translateX(-50%);width:max-content;max-width:124px;font-size:14px;line-height:16px;font-weight:700;text-align:center;color:var(--ink);text-shadow:0 0 2px #fbf9f5,0 0 2px #fbf9f5,0 0 3px #fbf9f5,0 0 4px #fbf9f5,0 0 5px #fbf9f5}
+.ort.alt i{background:var(--land);color:var(--ink)}
+.ort.alt b{font-weight:500;color:var(--soft)}
+.ort.sel i{left:-22px;top:-22px;width:44px;height:44px;border-radius:13px;background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 4px #fff}
+.ort.sel svg{width:28px;height:28px}
+.ort.sel b{top:28px;max-width:160px;font-size:16px;line-height:18px;font-weight:800}
+.ort.re b{left:23px;top:0;transform:translateY(-50%);text-align:left}
+.ort.li b{left:auto;right:23px;top:0;transform:translateY(-50%);text-align:right}
+.ort.ob b{top:auto;bottom:20px}
+.ort.sel.re b{left:31px}.ort.sel.li b{right:31px}.ort.sel.ob b{bottom:28px}
+.ort:focus-visible{outline:none}
+.ort:focus-visible i{outline:3px solid var(--blue);outline-offset:4px}
+.ort.zu{visibility:hidden}
+.ich{display:grid!important;place-items:center;border-radius:50%;background:rgba(18,87,214,.2);cursor:grab}
+.ich::after{content:"";width:28px;height:28px;border-radius:50%;background:var(--blue);border:5px solid #fff}
+.ich:focus-visible{outline:3px solid var(--blue)}
+#unten{position:absolute;left:0;right:0;bottom:44px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 24px;pointer-events:none}
+#unten>*{pointer-events:auto}
+#karte{position:relative;width:min(342px,100%);background:#fff;border-radius:18px;padding:16px 20px 18px;box-shadow:0 10px 24px rgba(43,33,27,.22)}
+#karte h2{margin:0;font-size:22px;line-height:28px;font-weight:800;text-wrap:balance}
+#text{margin:4px 0 0;max-height:min(150px,26vh);overflow-y:auto}
+#text p{margin:0 0 8px}#text p:last-child{margin:0}
+#quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
+#quellen a{color:var(--soft);display:inline-block;padding:2px 0}
+#spitze{position:absolute;top:-13px;width:28px;height:14px;margin-left:-14px;fill:#fff}
+#los{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-width:200px;height:56px;padding:0 24px;border:0;border-radius:28px;background:var(--red);color:#fff;font:800 19px/1 "Albert Sans",system-ui,sans-serif;cursor:pointer;overflow:hidden;box-shadow:0 6px 18px rgba(43,33,27,.35);-webkit-tap-highlight-color:transparent}
+#los:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#los>*{position:relative}
+#los svg{width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#los #voll{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--red);transition:width .4s linear}
+#los.breit{width:min(342px,100%)}
+#los.laeuft{background:var(--deep)}
+#los.sucht #voll{width:40%;animation:s 1.4s ease-in-out infinite alternate}
+@keyframes s{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
+#zeit{position:absolute!important;right:22px;font-size:16px;font-weight:700}
+#fuss{position:relative;display:flex;justify-content:center;width:100%}
+[hidden]{display:none!important}
+</style>
+<div id="map" aria-label="Map of Berlin"></div>
+<div id="unten">
+<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><h2 id="titel"></h2><div id="text" role="status"></div><p id="quellen" hidden></p></section>
+<div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button></div>
+</div>
+<script src="lib/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
