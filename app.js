@@ -12,8 +12,8 @@ const T = {
   fern: (m, r) => `Just so you know: this place is a bit further away, to the ${r}. It’s about ${strecke(m)}.`,
   quellen: 'Sources: ', stumm: 'The audio didn’t load. You can read the story here.', bereit: 'Tap Listen to hear the story.',
   alles: 'You have heard everything here. “Start over” begins again.', fehler: 'That did not work. Check your connection and try again.',
-  keinOrt: 'I can’t see where you are', keinOrtText: 'Allow location for this page in your browser settings. Or tap any place on the map, or drag the blue dot to where you are.',
-  langsam: 'I couldn’t find your position. Try again outside, tap any place on the map, or drag the blue dot to where you are.',
+  keinOrt: 'I can’t see where you are', keinOrtText: 'Allow location for this page in your browser settings. Or tap any place on the map, or drag the grey dot to where you are.',
+  langsam: 'I couldn’t find your position. Try again outside, tap any place on the map, or drag the grey dot to where you are.',
   andersWo: 'You’re not in Berlin right now', andersWoText: 'No problem. Tap any place on the map and listen from where you are.',
   ich: 'Your position', ichZiehen: 'Your position, draggable'
 };
@@ -135,9 +135,10 @@ function freiraum(e) {
 function zeigePunkt(art) {
   standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
   if (art === 'echt') punkt.dragging.disable(); else punkt.dragging.enable();
+  punkt.getElement()?.classList.remove('platzhalter');
   punkt.getElement()?.setAttribute('aria-label', art === 'echt' ? T.ich : T.ichZiehen);
 }
-punkt.on('dragend', () => { const p = punkt.getLatLng(); ich = [p.lat, p.lng]; standort = 'gezogen'; if (zustand === 'bereit') waehle(bester(), false) });
+punkt.on('dragend', () => { const p = punkt.getLatLng(); ich = [p.lat, p.lng]; standort = 'gezogen'; genau = 0; punkt.getElement()?.classList.remove('platzhalter'); if (zustand === 'bereit') waehle(bester(), false) });
 
 // Jeder sichtbare Ort trägt seinen Namen. Wo es zu eng ist, tauchen weitere erst beim Reinzoomen auf.
 function ordne() {
@@ -230,31 +231,59 @@ function halt() { lauf++; weg = false; clearInterval(uhr); clearTimeout(geduld);
 // ---------- Standort ----------
 const rahmen = L.latLngBounds(...stadt.grenzen);
 let wache = null;
-const hole = () => new Promise((ja, nein) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ja, nein, {enableHighAccuracy: true, timeout: 12000, maximumAge: 20000}) : nein({code: 1}));
+// Die erste Meldung des Handys ist oft nur grob oder veraltet. Darum bis zu 7 Sekunden auf eine genaue warten.
+const GENAU = 50, GROB = 250;               // Meter
+const hole = (warten = 15000) => new Promise((ja, nein) => {
+  if (!navigator.geolocation) return nein({code: 1});
+  let beste = null, w = 0, fertig = false; const ende = f => { fertig = true; clearTimeout(u1); clearTimeout(u2); navigator.geolocation.clearWatch(w); f() };
+  let u1 = 0; const u2 = setTimeout(() => ende(() => beste ? ja(beste) : nein({code: 3})), warten);
+  const neu = p => {
+    if (fertig) return;
+    if (!u1) u1 = setTimeout(() => ende(() => ja(beste)), 7000);
+    if (!beste || p.coords.accuracy <= beste.coords.accuracy) beste = p;
+    if (p.coords.accuracy <= GENAU || !rahmen.contains([p.coords.latitude, p.coords.longitude])) ende(() => ja(p));
+  }, nicht = e => { if (e.code === 1 && !fertig) ende(() => nein(e)) }, wie = {enableHighAccuracy: true, maximumAge: 0};
+  w = navigator.geolocation.watchPosition(neu, nicht, wie); navigator.geolocation.getCurrentPosition(neu, nicht, wie);
+});
+let genau = 0, mitgehen = false;            // Genauigkeit in Metern; ob die Karte dem Punkt folgt
+const kreis = L.circle(ich, {radius: 0, stroke: true, color: '#1257d6', weight: 1.5, opacity: .5, fillOpacity: .12, interactive: false});
+map.on('dragstart', () => { mitgehen = false });
+const grob = () => `Your phone only gives a rough position, within about ${strecke(rund(genau))}. For the exact spot, turn on “Precise Location” for your browser, or go outside.`;
+function zentriere() {
+  mitgehen = true;
+  if (genau > GROB) map.fitBounds(L.latLng(ich).toBounds(genau * 2), {maxZoom: stadt.zoom}); else map.setView(ich, Math.max(stadt.zoom, map.getZoom()));
+}
 function setze(p) {
   const neu = [p.coords.latitude, p.coords.longitude]; if (!rahmen.contains(neu)) return false;
-  ich = neu; zeigePunkt('echt'); return true;
+  ich = neu; genau = p.coords.accuracy || 0; zeigePunkt('echt'); kreis.setLatLng(ich).setRadius(genau);
+  if (genau > GENAU) kreis.addTo(map); else kreis.remove();
+  return true;
 }
 // Folgt dem Standort. Der Vorschlag wechselt nur, solange nichts läuft und nichts von Hand gewählt ist.
 function folge() {
   if (wache !== null) return; let zuletzt = ich;
   wache = navigator.geolocation.watchPosition(p => {
-    if (standort !== 'echt' || !setze(p)) return;
-    if (map.distance(zuletzt, ich) < 20) return; zuletzt = ich;
-    if (zustand === 'bereit' && !vonHand) { const o = bester(); if (o !== gewaehlt) waehle(o, false); else ordne() }
-  }, () => {}, {enableHighAccuracy: true, maximumAge: 10000});
+    if (standort !== 'echt' || p.coords.accuracy > Math.max(GROB, genau)) return;
+    const vorher = genau; if (!setze(p)) return; if (vorher > GROB && genau <= GROB) $('meldung').hidden = true;
+    if (map.distance(zuletzt, ich) < 20 && !(vorher > GROB && genau <= GROB)) return; zuletzt = ich;
+    if (zustand === 'bereit' && !vonHand) { const o = bester(); if (o !== gewaehlt) waehle(o, false); else ordne(); if (mitgehen && $('karte').hidden) zentriere() }
+  }, () => {}, {enableHighAccuracy: true, maximumAge: 0});
 }
 function rahme() { if (gewaehlt && weit(gewaehlt) < 300) map.setView([ich[0] * .25 + gewaehlt.pos[0] * .75, ich[1] * .25 + gewaehlt.pos[1] * .75], Math.max(stadt.zoom, map.getZoom())) }
-async function finde(spielen) {
-  halt(); klein = false; const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
+let danach = false;                          // Geschichte abspielen, sobald der Standort da ist
+async function finde(spielen, warten) {
+  danach = spielen; halt(); klein = false; const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
   try {
-    const p = await hole(); if (id !== lauf) return;
+    const p = await hole(warten);
+    // Inzwischen selbst einen Ort angetippt: nur den Punkt setzen, sonst nichts ändern
+    if (id !== lauf) { if (standort === 'offen' && setze(p)) { folge(); ordne() } return }
     if (!setze(p)) { knopf('bereit', T.was, 'play'); karte(T.andersWo, [T.andersWoText]); return }
     folge(); waehle(bester(), false);
-    if (!gewaehlt) return; rahme(); if (spielen) start();
+    if (genau > GROB) { zentriere(); melde(grob()); return }
+    if (!gewaehlt) return; mitgehen = true; rahme(); if (danach) start();
   } catch (e) {
     if (id !== lauf) return;
-    zeigePunkt('gezogen'); standort = 'offen'; map.setView(ich, Math.max(stadt.zoom, map.getZoom())); ordne();
+    kreis.remove(); zeigePunkt('gezogen'); standort = 'offen'; punkt.getElement()?.classList.add('platzhalter'); map.setView(ich, Math.max(stadt.zoom, map.getZoom())); ordne();
     knopf('bereit', T.was, 'play'); karte(T.keinOrt, [e?.code === 1 ? T.keinOrtText : T.langsam]);
   }
 }
@@ -347,32 +376,35 @@ let meldUhr = 0;
 function melde(t) { $('meldung').textContent = t; $('meldung').hidden = false; clearTimeout(meldUhr); meldUhr = setTimeout(() => { $('meldung').hidden = true }, 7000) }
 $('mitte').addEventListener('click', async () => {
   const knopf = $('mitte'); if (knopf.classList.contains('sucht')) return;
-  $('meldung').hidden = true; knopf.classList.add('sucht'); geschoben = true;
+  $('meldung').hidden = true; geschoben = true;
+  if (standort === 'echt' && genau <= GROB) { zentriere(); return }        // der Standort läuft schon mit
+  knopf.classList.add('sucht');
   try {
     if (!setze(await hole())) { melde(`${T.andersWo}. Tap any place on the map and listen from where you are.`); return }
     folge(); if (zustand === 'bereit' && !vonHand) waehle(bester(), false); else ordne();
-    map.setView(ich, Math.max(stadt.zoom, map.getZoom()));
+    zentriere(); if (genau > GROB) melde(grob());
   } catch (e) { melde(e?.code === 1 ? 'I can’t see where you are. Allow location for this page in your browser settings.' : 'I couldn’t find your position. Try again outside.') }
   finally { knopf.classList.remove('sucht') }
 });
 
 // ---------- Der eine Knopf ----------
+// Handys erlauben Ton nur direkt nach dem Tippen, darum läuft Stille, während der Standort gesucht wird
+function stille() { ton.onplaying = ton.onpause = ton.onended = ton.onerror = null; ton.src = 'audio/still.mp3'; ton.play().catch(() => {}) }
 $('los').addEventListener('click', () => {
   if (zustand === 'spielt') { ton.pause(); pausiert() }
   else if (zustand === 'pause') ton.play().catch(nurText);
+  else if (zustand === 'sucht' && !gewaehlt && !danach) { danach = true; stille() }        // Suche läuft seit dem Start: danach abspielen
   else if (zustand === 'sucht') { if (gewaehlt) waehle(gewaehlt, true); else waehle(null, false) }
   else if (zustand === 'gelesen') fertigGehoert();
   else if (gewaehlt) start();
   else if (standort === 'offen') {
-    // Handys erlauben Ton nur direkt nach dem Tippen, darum läuft Stille, während der Standort gesucht wird
-    finde(true);
-    ton.onplaying = ton.onpause = ton.onended = ton.onerror = null; ton.src = 'audio/still.mp3'; ton.play().catch(() => {});
+    finde(true); stille();
   }
   else { gehoert.clear(); merke(); waehle(bester(), false) }
 });
 
 waehle(null, false); filtere('');
 document.fonts?.ready.then(ordne);
-// Wer den Standort schon einmal erlaubt hat, sieht sich sofort auf der Karte
-navigator.permissions?.query({name: 'geolocation'}).then(p => { if (p.state === 'granted' && zustand === 'bereit' && !gewaehlt) finde(false) }).catch(() => {});
+// Der Standort wird gleich beim Öffnen gesucht. Beim ersten Mal fragt das Handy um Erlaubnis, dafür bleibt eine Minute Zeit.
+finde(false, 60000);
 })();
