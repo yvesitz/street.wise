@@ -1,6 +1,6 @@
 // street.wise: Karte, Standort, Auswahl, Vorlesen
-// Alles, was zu einer Stadt gehört, steht in stadt.json, orte.json, geschichten-en.json und dem Ordner m
-// (Kartenbilder, durchgezählt in der Reihenfolge von stadt.json)
+// Alles, was zu einer Stadt gehört, steht in stadt.json, orte.json, geschichten-en.json und den Ordnern
+// m (Kartenbilder, durchgezählt in der Reihenfolge von stadt.json) und audio (eine MP3 je Ort, Zeiten in audio/zeiten.json)
 (async () => {
 const $ = id => document.getElementById(id);
 // Entfernung in Worten: bis 1 km in Metern, darüber in Kilometern
@@ -9,8 +9,8 @@ const T = {
   was: 'What’s here?', hoeren: 'Listen', pause: 'Pause', weiter: 'Resume', laedt: 'Loading …', vorn: 'Start over', findet: 'Finding you …',
   weg: (m, r) => `${strecke(m, true)} away, to the ${r}`, da: 'You are right here.',
   himmel: ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'],
-  fern: (m, r) => `Just so you know: this place is a bit further away, about ${strecke(m)} to the ${r}.`,
-  quellen: 'Sources: ', stumm: 'No sound is possible here right now. You can read the story.', bereit: 'Tap Listen to hear the story.',
+  fern: (m, r) => `Just so you know: this place is a bit further away, to the ${r}. It’s about ${strecke(m)}.`,
+  quellen: 'Sources: ', stumm: 'The audio didn’t load. You can read the story here.', bereit: 'Tap Listen to hear the story.',
   alles: 'You have heard everything here. “Start over” begins again.', fehler: 'That did not work. Check your connection and try again.',
   keinOrt: 'I can’t see where you are', keinOrtText: 'Allow location for this page in your browser settings. Or tap any place on the map, or drag the blue dot to where you are.',
   langsam: 'I couldn’t find your position. Try again outside, tap any place on the map, or drag the blue dot to where you are.',
@@ -23,8 +23,8 @@ const UMKREISE = [150, 400, 1000];          // Meter, der Reihe nach
 const NAEHE = 60;                           // Punkte für Nähe. Dazu kommen Geschichte (g, bis 25) und Bedeutung (w, bis 15)
 
 const lade = async datei => { const r = await fetch(datei); if (!r.ok) throw Error(datei); return r.json() };
-let stadt, orte, texte;
-try { [stadt, orte, texte] = await Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json'].map(lade)) }
+let stadt, orte, texte, zeiten;
+try { [stadt, orte, texte, zeiten] = await Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json'].map(lade)) }
 catch { $('karte').hidden = false; $('titel').textContent = 'street.wise'; $('text').textContent = T.fehler; $('los').onclick = () => location.reload(); return }
 
 // Standort: 'offen' (noch nicht gefragt), 'echt' (vom Gerät) oder 'gezogen' (Punkt von Hand gesetzt)
@@ -48,7 +48,7 @@ function weit(o) {
   const zu = o.rand[0][0] === o.rand.at(-1)[0] && o.rand[0][1] === o.rand.at(-1)[1];
   return innen && zu ? 0 : d;
 }
-const richtung = o => { const [x, y] = xy(o.pos); return T.himmel[Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8] };
+const himmel = o => { const [x, y] = xy(o.pos); return Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8 }, richtung = o => T.himmel[himmel(o)];
 const rund = m => m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
 function bester() {
   for (const lim of UMKREISE) {
@@ -169,7 +169,7 @@ function waehle(o, hand) {
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
 const naechster = () => standort === 'offen' ? null : bester();
-function halt() { lauf++; clearInterval(uhr); if (syn) { syn.resume(); syn.cancel() } }
+function halt() { lauf++; clearInterval(uhr); clearTimeout(geduld); ton.pause() }
 
 // ---------- Standort ----------
 const rahmen = L.latLngBounds(...stadt.grenzen);
@@ -203,57 +203,59 @@ async function finde(spielen) {
   }
 }
 
-// ---------- Vorlesen mit der Stimme des Geräts ----------
-var uhr = 0, syn = self.speechSynthesis;
-let zeilen = [], dauer = [], vorher = 0, seit = 0, zeile = 0, aktuell = null;
+// ---------- Abspielen ----------
+// Ein einziges Tonelement für alles: Handys erlauben Ton nur Elementen, die beim Tippen gestartet wurden.
+var uhr = 0, geduld = 0, ton = new Audio();
+ton.preload = 'auto';
+let zeilen = [], marken = [], vorlauf = 0, zeile = -1, spur = 0, aktuell = null;
 const uhrzeit = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function tick() {
-  const summe = dauer.reduce((a, b) => a + b, 0), war = dauer.slice(0, zeile).reduce((a, b) => a + b, 0) + Math.min(dauer[zeile] || 0, vorher + (seit ? (performance.now() - seit) / 1000 : 0));
+  // marken: Beginn jedes Absatzes in der MP3, zuletzt die Gesamtlänge. Davor läuft bei fernen Orten der Hinweis.
+  const summe = vorlauf + marken.at(-1), war = spur ? vorlauf + ton.currentTime : ton.currentTime;
+  const extra = vorlauf ? 1 : 0, i = spur ? Math.max(0, marken.findLastIndex((m, n) => n < marken.length - 1 && m <= ton.currentTime + .05)) + extra : 0;
+  if (i !== zeile) { zeile = i; karte(gewaehlt.name, [zeilen[i]], aktuell.quellen); if (!geschoben) zeige(gewaehlt) }
   $('voll').style.width = Math.min(100, war / summe * 100) + '%';
-  // Lange Absätze laufen beim Vorlesen mit
-  const x = $('text'), rest = x.scrollHeight - x.clientHeight, anteil = (war - dauer.slice(0, zeile).reduce((a, b) => a + b, 0)) / (dauer[zeile] || 1);
-  if (rest > 4 && !x.matches(':hover')) x.scrollTo({top: rest * Math.max(0, Math.min(1, (anteil - .3) / .6)), behavior: 'smooth'});
   $('zeit').textContent = uhrzeit(Math.max(0, summe - war));
+  // Lange Absätze laufen beim Vorlesen mit
+  const x = $('text'), rest = x.scrollHeight - x.clientHeight, a = spur ? marken[i - extra] : 0, b = spur ? marken[i - extra + 1] : vorlauf;
+  if (rest > 4 && !x.matches(':hover')) x.scrollTo({top: rest * Math.max(0, Math.min(1, ((ton.currentTime - a) / (b - a) - .3) / .6)), behavior: 'smooth'});
 }
-function absatz(i) { zeile = i; vorher = 0; seit = performance.now(); karte(gewaehlt.name, [zeilen[i]], aktuell.quellen); if (!geschoben) zeige(gewaehlt); tick() }
-function spielt() { if (zustand !== 'spielt') { seit = performance.now(); knopf('spielt', T.pause, 'pause'); clearInterval(uhr); uhr = setInterval(tick, 400); tick() } }
-function pausiert() { if (zustand === 'spielt') { vorher += (performance.now() - seit) / 1000; seit = 0; clearInterval(uhr); knopf('pause', T.weiter, 'play'); tick() } }
+function spielt() { if (zustand !== 'spielt') { clearTimeout(geduld); knopf('spielt', T.pause, 'pause'); clearInterval(uhr); uhr = setInterval(tick, 300); tick() } }
+function pausiert() { if (zustand === 'spielt') { clearInterval(uhr); knopf('pause', T.weiter, 'play'); tick() } }
 function fertigGehoert() { clearInterval(uhr); gehoert.add(gewaehlt.id); merke(); waehle(naechster(), false) }
-function nurText(hinweis) { clearInterval(uhr); knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [hinweis, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
+function nurText() { halt(); knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
 
 function start() {
-  const o = gewaehlt; geschoben = false; halt(); const id = lauf; aktuell = texte[o.id];
-  const d = standort === 'offen' ? 0 : weit(o);
-  zeilen = [...(d > 150 ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
-  dauer = zeilen.map(z => z.split(/\s+/).length * .42 + .4); zeile = 0; vorher = 0; seit = 0;
-  karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o);
-  if (!syn || !self.SpeechSynthesisUtterance) return nurText(T.stumm);
-  knopf('sucht', T.laedt, 'stopp'); let los = false;
-  const v = syn.getVoices().filter(s => s.lang.toLowerCase().startsWith('en')), st = v.find(s => /premium|enhanced|natural|google/i.test(s.name)) || v.find(s => s.default) || v[0];
-  const naechste = i => {
-    if (id !== lauf) return; if (i >= zeilen.length) return fertigGehoert();
-    const u = new SpeechSynthesisUtterance(zeilen[i]); u.lang = st?.lang || 'en-GB'; if (st) u.voice = st;
-    u.onstart = () => { if (id === lauf) { los = true; absatz(i); spielt() } };
-    u.onend = () => naechste(i + 1); u.onerror = () => { if (id === lauf) nurText(T.stumm) };
-    self.satz = u; syn.speak(u);        // festhalten, sonst räumt mancher Browser den Satz mitten im Lesen weg
-  };
-  naechste(0); setTimeout(() => { if (!los && id === lauf) { halt(); nurText(T.stumm) } }, 6000);
+  const o = gewaehlt; geschoben = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
+  const d = standort === 'offen' ? 0 : weit(o), fern = d > 150, h = fern ? himmel(o) : 0;
+  vorlauf = fern ? zeiten.hinweis[h] : 0; zeile = -1;
+  zeilen = [...(fern ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
+  karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o); knopf('sucht', T.laedt, 'stopp');
+  const ab = n => { spur = n; ton.src = n ? `audio/${o.id}.mp3` : `audio/hint-${h}.mp3`; ton.play().catch(e => { if (id === lauf && e?.name !== 'AbortError') nurText() }) };
+  ton.onplaying = () => { if (id === lauf) spielt() };
+  // Anruf, Kopfhörer raus oder Pause auf dem Sperrbildschirm
+  ton.onpause = () => { if (id === lauf && !ton.ended) pausiert() };
+  ton.onended = () => { if (id === lauf) spur ? fertigGehoert() : ab(1) };
+  ton.onerror = () => { if (id === lauf) nurText() };
+  geduld = setTimeout(() => { if (id === lauf && zustand === 'sucht') nurText() }, 20000);
+  ab(fern ? 0 : 1);
+  if (navigator.mediaSession && self.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: o.name, artist: 'street.wise', album: stadt.name, artwork: [{src: new URL('lib/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png'}]});
 }
 
 // ---------- Der eine Knopf ----------
 $('los').addEventListener('click', () => {
-  if (zustand === 'spielt') { syn.pause(); pausiert() }
-  else if (zustand === 'pause') { syn.resume(); spielt() }
+  if (zustand === 'spielt') { ton.pause(); pausiert() }
+  else if (zustand === 'pause') ton.play().catch(nurText);
   else if (zustand === 'sucht') { if (gewaehlt) waehle(gewaehlt, true); else waehle(null, false) }
   else if (zustand === 'gelesen') fertigGehoert();
   else if (gewaehlt) start();
   else if (standort === 'offen') {
-    // Handys erlauben Ton nur direkt nach dem Tippen, darum hier schon einmal stumm anstoßen
-    finde(true); if (syn && self.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u) }
+    // Handys erlauben Ton nur direkt nach dem Tippen, darum läuft Stille, während der Standort gesucht wird
+    finde(true);
+    ton.onplaying = ton.onpause = ton.onended = ton.onerror = null; ton.src = 'audio/still.mp3'; ton.play().catch(() => {});
   }
   else { gehoert.clear(); merke(); waehle(bester(), false) }
 });
-addEventListener('pagehide', () => syn?.cancel());
 
 waehle(null, false);
 document.fonts?.ready.then(ordne);
