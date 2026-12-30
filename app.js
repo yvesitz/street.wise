@@ -222,7 +222,11 @@ function waehle(o, hand) {
   halt(); klein = false; gewaehlt = o; vonHand = hand; ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
-  if (hand || weit(o) > UMKREISE.at(-1)) { karte(o.name, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true); zeige(o) } else karte(null);
+  const voll = titel => karte(titel, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true);
+  if (hand) { voll(o.name); zeige(o) }
+  // Weit weg: nur eine schmale Leiste, damit man sich selbst auf der Karte sieht. Antippen öffnet den Text.
+  else if (weit(o) > UMKREISE.at(-1)) { klein = true; voll(`${o.name} · ${strecke(rund(weit(o)), true)}`) }
+  else karte(null);
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
 const naechster = () => standort === 'offen' ? null : bester();
@@ -249,9 +253,11 @@ let genau = 0, mitgehen = false;            // Genauigkeit in Metern; ob die Kar
 const kreis = L.circle(ich, {radius: 0, stroke: true, color: '#1257d6', weight: 1.5, opacity: .5, fillOpacity: .12, interactive: false});
 map.on('dragstart', () => { mitgehen = false });
 const grob = () => `Your phone only gives a rough position, within about ${strecke(rund(genau))}. For the exact spot, turn on “Precise Location” for your browser, or go outside.`;
+// Die feinen Kartenbilder gibt es nur rund um die Orte. Weiter draußen nur so nah heran, wie die Karte scharf ist.
+const scharf = pos => { for (let z = stadt.zoom; z > 13; z--) { const p = map.project(pos, z).divideBy(stadt.kachel).floor(); if (da[z]?.has(p.x + '_' + p.y)) return z } return 13 };
 function zentriere() {
   mitgehen = true;
-  if (genau > GROB) map.fitBounds(L.latLng(ich).toBounds(genau * 2), {maxZoom: stadt.zoom}); else map.setView(ich, Math.max(stadt.zoom, map.getZoom()));
+  if (genau > GROB) map.fitBounds(L.latLng(ich).toBounds(genau * 2), {maxZoom: stadt.zoom}); else { const z = scharf(ich); map.setView(ich, z < stadt.zoom ? z : Math.max(z, map.getZoom())) }
 }
 function setze(p) {
   const neu = [p.coords.latitude, p.coords.longitude]; if (!rahmen.contains(neu)) return false;
@@ -266,10 +272,11 @@ function folge() {
     if (standort !== 'echt' || p.coords.accuracy > Math.max(GROB, genau)) return;
     const vorher = genau; if (!setze(p)) return; if (vorher > GROB && genau <= GROB) $('meldung').hidden = true;
     if (map.distance(zuletzt, ich) < 20 && !(vorher > GROB && genau <= GROB)) return; zuletzt = ich;
-    if (zustand === 'bereit' && !vonHand) { const o = bester(); if (o !== gewaehlt) waehle(o, false); else ordne(); if (mitgehen && $('karte').hidden) zentriere() }
+    if (zustand === 'bereit' && !vonHand) { const o = bester(); if (o !== gewaehlt) waehle(o, false); else ordne(); if (mitgehen && ($('karte').hidden || klein)) { if (vorher > GROB) zentriere(); else map.panTo(ich) } }
   }, () => {}, {enableHighAccuracy: true, maximumAge: 0});
 }
-function rahme() { if (gewaehlt && weit(gewaehlt) < 300) map.setView([ich[0] * .25 + gewaehlt.pos[0] * .75, ich[1] * .25 + gewaehlt.pos[1] * .75], Math.max(stadt.zoom, map.getZoom())) }
+// Ist der Vorschlag nah, zeigt die Karte beide. Sonst zählt, dass man sich selbst sieht.
+function rahme() { if (gewaehlt && map.distance(ich, gewaehlt.pos) < 250) map.setView([ich[0] * .25 + gewaehlt.pos[0] * .75, ich[1] * .25 + gewaehlt.pos[1] * .75], Math.max(stadt.zoom, map.getZoom())); else zentriere() }
 let danach = false;                          // Geschichte abspielen, sobald der Standort da ist
 async function finde(spielen, warten) {
   danach = spielen; halt(); klein = false; const id = lauf; knopf('sucht', T.findet, 'stopp'); karte(null);
@@ -311,7 +318,7 @@ function fertigGehoert() { clearInterval(uhr); gehoert.add(gewaehlt.id); merke()
 function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
 
 function start() {
-  const o = gewaehlt; geschoben = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
+  const o = gewaehlt; geschoben = false; if (!vonHand) klein = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
   const d = standort === 'offen' ? 0 : weit(o), fern = d > 150, h = fern ? himmel(o) : 0;
   vorlauf = fern ? zeiten.hinweis[h] : 0; zeile = -1;
   zeilen = [...(fern ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
