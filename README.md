@@ -12,6 +12,7 @@ Test version, not officially launched.
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
 - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
+- `sw.js`: lets the app open without a connection (texts and seen map parts, not audio). Raise its number when files in `m/` or `lib/` change
 - `m/`: map images, `lib/`: map library, font and icons, all served from here
 
 The app asks for your location when you press the button. The location stays on your device.
