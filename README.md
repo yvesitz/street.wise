@@ -3,7 +3,7 @@
 One button. The story of the place in front of you.
 
 A simple audio guide for Berlin that runs in the browser: 127 places, English, no sign-up.
-Not live yet.
+Test version, not officially launched.
 
 ## How it works
 
@@ -11,6 +11,7 @@ Not live yet.
 - `stadt.json`: city name, map bounds, start point, list of map images
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
+- `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
 - `m/`: map images, `lib/`: map library, font and icons, all served from here
 
 The app asks for your location when you press the button. The location stays on your device.
@@ -27,3 +28,5 @@ Then open http://localhost:8000
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License.
 [Leaflet](https://leafletjs.com) (BSD-2-Clause) and [Albert Sans](https://github.com/usted/Albert-Sans) (SIL Open Font License), licences in `lib/`.
 Each story names its own sources in the app.
+
+The voice is synthetic: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), voice "Heart".

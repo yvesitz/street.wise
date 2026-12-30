@@ -5,6 +5,7 @@
 <title>street.wise – one button, one story. Berlin audio guide</title>
 <meta name="description" content="Press one button and hear the story of the place in front of you. 127 places in Berlin, free, no sign-up.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fbf9f5">
 <meta property="og:title" content="street.wise">
 <meta property="og:description" content="One button. The story of the place in front of you. 127 places in Berlin.">
@@ -73,9 +74,11 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 @keyframes s{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 #zeit{position:absolute!important;right:22px;font-size:16px;font-weight:700}
 #fuss{position:relative;display:flex;justify-content:center;width:100%}
+#test{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2;margin:0;padding:4px 12px;border-radius:14px;background:#fff;color:var(--soft);font-size:14px;line-height:20px;font-weight:700;box-shadow:0 2px 8px rgba(43,33,27,.22);pointer-events:none}
 [hidden]{display:none!important}
 </style>
 <div id="map" aria-label="Map of Berlin"></div>
+<p id="test">Test version</p>
 <div id="unten">
 <section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><h2 id="titel"></h2><div id="text" role="status"></div><p id="quellen" hidden></p></section>
 <div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button></div>
