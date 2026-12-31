@@ -1,13 +1,13 @@
 // Lässt street.wise auch ohne Netz aufgehen: Texte, Orte und schon gesehene Kartenteile kommen dann aus dem Speicher.
 // Audios laufen bewusst nicht hierüber, sie werden immer frisch geladen.
 // Wichtig: Wenn sich Bilder in m/ oder Dateien in lib/ ändern, die Nummer hochzählen.
-const LAGER = 'street.wise-1';
-const HUELLE = ['./', 'app.js', 'stadt.json', 'orte.json', 'bars.json', 'geschichten-en.json', 'audio/zeiten.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
+const LAGER = 'street.wise.boca-raton-1';
+const HUELLE = ['./', 'app.js', 'stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
   ...['500', '700', '800'].flatMap(w => [`lib/albert-sans-latin-${w}-normal.woff2`, `lib/albert-sans-latin-ext-${w}-normal.woff2`])];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(LAGER).then(c => c.addAll(HUELLE.map(d => new Request(d, {cache: 'reload'})))).then(() => self.skipWaiting())));
 // Unter derselben Adresse liegen noch andere Projekte, darum nur die eigenen alten Lager löschen
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(n => Promise.all(n.filter(k => k.startsWith('street.wise-') && k !== LAGER).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(n => Promise.all(n.filter(k => k.startsWith('street.wise.boca-raton-') && k !== LAGER).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url), basis = new URL('./', self.location).pathname;

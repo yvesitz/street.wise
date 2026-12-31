@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "street.wise – Berlin audio guide",
-  "short_name": "street.wise",
-  "description": "One button. The story of the place in front of you. 127 places in Berlin.",
+  "name": "street.wise – Boca Raton audio guide",
+  "short_name": "Boca Raton",
+  "description": "One button. The story of the place in front of you. 87 places in and around Boca Raton.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

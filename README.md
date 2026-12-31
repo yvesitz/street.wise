@@ -1,14 +1,14 @@
-# street.wise
+# street.wise: Boca Raton
 
 One button. The story of the place in front of you.
 
-A simple audio guide for Berlin that runs in the browser: 127 places, English, no sign-up.
-Test version, not officially launched.
+A simple audio guide for Boca Raton, Florida and the towns around it that runs in the browser: 87 places, English, no sign-up.
+Test version, not officially launched. This branch is the Boca Raton version. The Berlin version lives on `main` and is not touched by it.
 
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
-- `stadt.json`: city name, map bounds, start point, list of map images
+- `stadt.json`: city name, map bounds, start point, list of map images, and what differs from city to city: units (`einheit`), search circles (`umkreise`), from where a place counts as further away (`fern`, `leiste`), New Year greeting (`gruss`)
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
 - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
