@@ -5,6 +5,8 @@ One button. The story of the place in front of you.
 A simple audio guide for Berlin that runs in the browser: 127 places, English, no sign-up.
 Test version, not officially launched.
 
+A second city, Boca Raton, lives in `boca-raton/` and opens at `/boca-raton/`. It is a copy of the `boca-raton` branch with its own places, map and audio.
+
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
