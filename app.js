@@ -3,8 +3,10 @@
 // m (Kartenbilder, durchgezählt in der Reihenfolge von stadt.json) und audio (eine MP3 je Ort, Zeiten in audio/zeiten.json)
 (async () => {
 const $ = id => document.getElementById(id);
-// Entfernung in Worten: bis 1 km in Metern, darüber in Kilometern
-const strecke = (m, kurz) => m < 950 ? `${m} ${kurz ? 'm' : 'metres'}` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} ${kurz ? 'km' : 'kilometres'}`;
+// Entfernung in Worten: bis 1 km in Metern, darüber in Kilometern. In Städten mit einheit "mi": Fuß und Meilen
+const meilen = () => stadt.einheit === 'mi';
+const strecke = (m, kurz) => meilen() ? (f => f < 995 ? `${Math.round(f / (f < 200 ? 10 : 50)) * (f < 200 ? 10 : 50)} ${kurz ? 'ft' : 'feet'}` : (n => `${n} ${kurz ? 'mi' : n === '1' ? 'mile' : 'miles'}`)((f / 5280).toFixed(f < 52000 ? 1 : 0).replace('.0', '')))(m * 3.28084)
+  : m < 950 ? `${m} ${kurz ? 'm' : 'metres'}` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} ${kurz ? 'km' : 'kilometres'}`;
 const T = {
   was: 'What’s here?', hoeren: 'Listen', pause: 'Pause', weiter: 'Resume', laedt: 'Loading …', vorn: 'Start over', findet: 'Finding you …',
   weg: (m, r) => `${strecke(m, true)} away, to the ${r}`, da: 'You are right here.',
@@ -14,12 +16,11 @@ const T = {
   alles: 'You have heard everything here. “Start over” begins again.', fehler: 'That did not work. Check your connection and try again.',
   keinOrt: 'I can’t see where you are', keinOrtText: 'Allow location for this page in your browser settings. Or tap any place on the map, or drag the grey dot to where you are.',
   langsam: 'I couldn’t find your position. Try again outside, tap any place on the map, or drag the grey dot to where you are.',
-  andersWo: 'You’re not in Berlin right now', andersWoText: 'No problem. Tap any place on the map and listen from where you are.',
+  andersWo: () => `You’re not ${stadt.gegend} right now`, andersWoText: 'No problem. Tap any place on the map and listen from where you are.',
   ich: 'Your position', ichZiehen: 'Your position, draggable'
 };
 
 // ---------- Regeln der Auswahl ----------
-const UMKREISE = [150, 400, 1000];          // Meter, der Reihe nach
 const NAEHE = 60;                           // Punkte für Nähe. Dazu kommen Geschichte (g, bis 25) und Bedeutung (w, bis 15)
 
 const lade = async datei => { const r = await fetch(datei); if (!r.ok) throw Error(datei); return r.json() };
@@ -27,10 +28,17 @@ let stadt, orte, texte, zeiten;
 try { [stadt, orte, texte, zeiten] = await Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json'].map(lade)) }
 catch { $('karte').hidden = false; $('titel').textContent = 'street.wise'; $('text').textContent = T.fehler; $('los').onclick = () => location.reload(); return }
 
+// Eine Stadt zu Fuß und eine mit dem Auto brauchen andere Maße, darum kann stadt.json sie ändern
+const UMKREISE = stadt.umkreise || [150, 400, 1000];      // Meter, der Reihe nach
+const FERN = stadt.fern || 150;                           // ab hier sagt die Stimme zuerst, in welcher Richtung der Ort liegt
+const ENTFERNUNG = stadt.entfernung !== false;            // false: Geschichten ohne Entfernung, weder gesprochen noch geschrieben
+const LEISTE = stadt.leiste || UMKREISE.at(-1);           // ab hier steht der Vorschlag mit Entfernung in einer schmalen Leiste
+const MERKER = 'gehoert' + (stadt.kurz ? '-' + stadt.kurz : '');
+
 // Standort: 'offen' (noch nicht gefragt), 'echt' (vom Gerät) oder 'gezogen' (Punkt von Hand gesetzt)
 let standort = 'offen', ich = stadt.start.slice(), gehoert = new Set();
-try { gehoert = new Set(JSON.parse(localStorage.getItem('gehoert') || '[]')) } catch {}
-const merke = () => { try { localStorage.setItem('gehoert', JSON.stringify([...gehoert])) } catch {} };
+try { gehoert = new Set(JSON.parse(localStorage.getItem(MERKER) || '[]')) } catch {}
+const merke = () => { try { localStorage.setItem(MERKER, JSON.stringify([...gehoert])) } catch {} };
 
 const KX = 111320 * Math.cos(stadt.start[0] * Math.PI / 180), KY = 111200;
 const xy = p => [(p[1] - ich[1]) * KX, (p[0] - ich[0]) * KY];
@@ -49,13 +57,13 @@ function weit(o) {
   return innen && zu ? 0 : d;
 }
 const himmel = o => { const [x, y] = xy(o.pos); return Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8 }, richtung = o => T.himmel[himmel(o)];
-const rund = m => m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
-// Filter: '' alles, sonst ein Thema (G, A, K, E) oder B für die Bars. Er gilt auch für den Vorschlag des Knopfs.
+const rund = m => meilen() ? m : m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
+// Filter: '' alles, sonst ein Thema (G, A, K, E, B). Er gilt auch für den Vorschlag des Knopfs.
 const ALLE = orte;
 let filter = '';
 const passt = o => !filter || (o.thema || 'B') === filter;
 function bester() {
-  const orte = ALLE.filter(o => filter === 'B' || passt(o));
+  const orte = ALLE.filter(o => filter === 'B' && bars.length || passt(o));
   for (const lim of UMKREISE) {
     const k = orte.filter(o => !gehoert.has(o.id)).map(o => ({o, d: weit(o)})).filter(x => x.d <= lim)
       .map(x => ({...x, p: NAEHE * (1 - x.d / lim) + x.o.g + x.o.w})).sort((a, b) => b.p - a.p);
@@ -88,24 +96,27 @@ const SYMBOL = {
   G: '<path d="M4 21h16M5 9l7-5 7 5zM7 9v9M12 9v9M17 9v9"/>',
   A: '<path d="M4 21V11a8 8 0 0 1 16 0v10M9 21v-8a3 3 0 0 1 6 0v8M3 21h18"/>',
   K: '<path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/>',
-  E: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8"/>'
+  E: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8"/>',
+  B: '<path d="M6 8h9v12H6zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 1-4.5 3.5 3.5 0 0 1 6 0A2.5 2.5 0 0 1 15 8M9 12v4M12 12v4"/>'
 };
 let gewaehlt = null, vonHand = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 for (const o of orte) {
-  o.m = L.marker(o.pos, {icon: L.divIcon({className: 'ort', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true}).addTo(map);
-  o.m.on('click', () => waehle(o, true));
+  o.m = L.marker(o.pos, {icon: L.divIcon({className: o.thema === 'B' ? 'ort bar' : 'ort', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true}).addTo(map);
+  o.m.on('click', e => tippe(o, e));
+  o.m.on('keypress', e => { if (e.originalEvent.key === 'Enter') tippe(o, e) });
   o.m.getElement()?.setAttribute('aria-label', o.name);
 }
 const punkt = L.marker(ich, {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', iconSize: [64, 64]})});
 // Silvestergruß: Craft-Beer-Bars von Wegbier. Antippen zählt herunter, die laufende Geschichte spielt weiter.
-// Zum Entfernen: diesen Block, bars.json und [...orte, ...bars] in ordne() löschen.
-const bars = await lade('bars.json').catch(() => []);
+// Gibt es nur, wenn in stadt.json "gruss": true steht. Sonst sind Bars normale Orte mit Geschichte (Thema B).
+const bars = stadt.gruss ? await lade('bars.json').catch(() => []) : [];
 for (const b of bars) {
   Object.assign(b, {rand: [b.pos], g: 14, w: 8});
-  b.m = L.marker(b.pos, {icon: L.divIcon({className: 'ort bar', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h9v12H6zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 1-4.5 3.5 3.5 0 0 1 6 0A2.5 2.5 0 0 1 15 8M9 12v4M12 12v4"/></svg></i><b>${esc(b.name)}</b></div>`}), alt: b.name, riseOnHover: true}).addTo(map);
+  b.m = L.marker(b.pos, {icon: L.divIcon({className: 'ort bar', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.B}</svg></i><b>${esc(b.name)}</b></div>`}), alt: b.name, riseOnHover: true}).addTo(map);
   b.m.getElement()?.setAttribute('aria-label', b.name);
-  b.m.on('click', () => gruss(b));
+  b.m.on('click', e => tippe(b, e));
+  b.m.on('keypress', e => { if (e.originalEvent.key === 'Enter') tippe(b, e) });
 }
 let grussUhr = 0;
 function gruss(b) {
@@ -135,36 +146,87 @@ function freiraum(e) {
 function zeigePunkt(art) {
   standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
   if (art === 'echt') punkt.dragging.disable(); else punkt.dragging.enable();
+  punkt.getElement()?.classList.toggle('fest', art === 'echt');
   punkt.getElement()?.classList.remove('platzhalter');
   punkt.getElement()?.setAttribute('aria-label', art === 'echt' ? T.ich : T.ichZiehen);
 }
 punkt.on('dragend', () => { const p = punkt.getLatLng(); ich = [p.lat, p.lng]; standort = 'gezogen'; genau = 0; punkt.getElement()?.classList.remove('platzhalter'); if (zustand === 'bereit') waehle(bester(), false) });
 
-// Jeder sichtbare Ort trägt seinen Namen. Wo es zu eng ist, tauchen weitere erst beim Reinzoomen auf.
+// Kein Ort verschwindet: Wo Platz ist, steht er mit Symbol und Name, sonst als kleiner Punkt.
 function ordne() {
-  const z = map.getZoom(), belegt = [], me = map.project(ich, z);
-  if (map.hasLayer(punkt)) belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]);
-  const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / 25;
+  const z = map.getZoom(), belegt = [], me = map.project(ich, z), punkte = [], symbole = [];
+  const stelle = new Map([...orte, ...bars].filter(passt).map(o => [o, map.project(o.pos, z)]));
+  if (map.hasLayer(punkt)) { belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]); symbole.push({x: me.x, y: me.y, k: 13}) }
+  const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / (UMKREISE[0] / 6);
   for (const o of [...orte, ...bars].sort((a, b) => rang(b) - rang(a))) {
     const e = o.m.getElement(); if (!e) continue;
-    if (!passt(o) && o !== gewaehlt) { e.classList.add('zu'); e.classList.remove('sel', 'ohne'); e.tabIndex = -1; continue }
+    if (!passt(o) && o !== gewaehlt) { e.classList.add('zu'); e.classList.remove('sel', 'mini'); e.tabIndex = -1; continue }
     e.classList.toggle('sel', o === gewaehlt); e.classList.toggle('alt', o !== gewaehlt && gehoert.has(o.id));
-    o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0);
-    // Name unter, rechts, links oder über dem Symbol: die erste freie Stelle zählt
-    const n = e.querySelector('b'), p = map.project(o.pos, z), k = o === gewaehlt ? 25 : 20, bw = n.offsetWidth, bh = n.offsetHeight;
+    o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0); e.classList.remove('mini'); e.firstChild.style.cssText = '';
+    // Name unter, rechts, links oder über dem Symbol: von den freien Stellen die, die am wenigsten andere Orte verdeckt
+    const p = map.project(o.pos, z), k = o === gewaehlt ? 25 : 20, [bw, bh] = mass(o, e);
     const lagen = {
       '': [p.x - Math.max(k, bw / 2 + 3), p.y - k, p.x + Math.max(k, bw / 2 + 3), p.y + k + bh + 4],
       re: [p.x - k, p.y - k, p.x + k + bw + 8, p.y + k], li: [p.x - k - bw - 8, p.y - k, p.x + k, p.y + k],
       ob: [p.x - Math.max(k, bw / 2 + 3), p.y - k - bh - 4, p.x + Math.max(k, bw / 2 + 3), p.y + k]};
-    let lage = Object.keys(lagen).find(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]));
-    if (lage === undefined && o === gewaehlt) lage = '';
+    const deckt = l => { let c = 0; for (const [q, w] of stelle) if (q !== o && w.x > lagen[l][0] && w.x < lagen[l][2] && w.y > lagen[l][1] && w.y < lagen[l][3]) c++; return c };
+    let lage = Object.keys(lagen).filter(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]))
+      .map(l => [l, deckt(l)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+    // Ein Symbol, das mehr als drei andere Orte zudecken würde, wird selbst zum Punkt
+    let eng = 0; for (const [q, w] of stelle) if (q !== o && Math.abs(w.x - p.x) < k && Math.abs(w.y - p.y) < k) eng++;
+    if (o === gewaehlt) lage ??= ''; else if (eng > 3) lage = undefined;
     for (const l of ['re', 'li', 'ob']) e.classList.toggle(l, l === lage);
-    // Bars bleiben immer sichtbar, notfalls ohne Namen
-    const bar = bars.includes(o), zu = lage === undefined && !bar;
-    e.classList.toggle('ohne', lage === undefined && bar); if (bar) o.m.setZIndexOffset(-500);
-    e.classList.toggle('zu', zu); e.tabIndex = zu ? -1 : 0;
+    const mini = lage === undefined; if (bars.includes(o)) o.m.setZIndexOffset(-500);
+    e.classList.remove('zu'); e.classList.toggle('mini', mini); e.tabIndex = 0;
+    if (mini) { o.m.setZIndexOffset(-800); punkte.push({e, x: p.x, y: p.y, dx: 0, dy: 0}) } else symbole.push({x: p.x, y: p.y, k: k - 2});
     if (lage !== undefined) belegt.push(lagen[lage]);
   }
+  ruecke(punkte, symbole);
+  nenne(benannt?.m.getElement()?.classList.contains('mini') ? benannt : null);
+}
+// Größe der Schilder: einmal messen und merken, das hält das Zoomen flüssig
+const MASSE = new Map();
+function mass(o, e) {
+  const s = o.id + e.classList.contains('sel') + e.classList.contains('alt'); if (MASSE.has(s)) return MASSE.get(s);
+  const n = e.querySelector('b'), m = [n.offsetWidth, n.offsetHeight]; if (document.fonts?.status === 'loaded') MASSE.set(s, m); return m;
+}
+// Ein Punkt, der unter einem Symbol oder einem anderen Punkt läge, rückt ein kleines Stück zur Seite (höchstens 42 Pixel)
+function ruecke(punkte, symbole) {
+  for (let r = 0; r < 8; r++) punkte.forEach((a, i) => {
+    for (const s of symbole) {
+      let x = a.x + a.dx - s.x, y = a.y + a.dy - s.y; const d = Math.max(Math.abs(x), Math.abs(y)), soll = s.k + 6; if (d >= soll) continue;
+      if (d < 1) { x = Math.cos(i * 2.4); y = Math.sin(i * 2.4) }
+      const f = soll / Math.max(Math.abs(x), Math.abs(y)); a.dx = s.x + x * f - a.x; a.dy = s.y + y * f - a.y;
+    }
+    for (const b of punkte) {
+      if (b === a) continue; let x = a.x + a.dx - b.x - b.dx, y = a.y + a.dy - b.y - b.dy; const d = Math.hypot(x, y); if (d >= 12) continue;
+      if (d < .5) { x = Math.cos(i * 2.4); y = Math.sin(i * 2.4) } const f = (12 - d) / 2 / (d < .5 ? 1 : d);
+      a.dx += x * f; a.dy += y * f; b.dx -= x * f; b.dy -= y * f;
+    }
+    for (const b of punkte) { const d = Math.hypot(b.dx, b.dy); if (d > 42) { b.dx *= 42 / d; b.dy *= 42 / d } }
+  });
+  for (const a of punkte) a.e.firstChild.style.cssText = `left:${Math.round(a.dx)}px;top:${Math.round(a.dy)}px`;
+}
+// Tippen: Steht der Name schon da, öffnet sich die Geschichte (bei den Bars der Gruß). Ein Punkt zeigt zuerst seinen Namen, der zweite Tipp öffnet sie.
+let benannt = null;
+const oeffneOrt = o => { nenne(null); if (bars.includes(o)) gruss(o); else waehle(o, true) };
+function tippe(o, e) {
+  const mini = q => q.m.getElement()?.classList.contains('mini'), t = e.originalEvent;
+  let n = o; const schrift = t?.target.closest?.('b');
+  // Punkte liegen oft dicht zusammen oder halb unter einem Namen: es zählt der, der dem Finger am nächsten ist
+  if (t?.clientX !== undefined && (mini(o) ? !schrift : schrift)) {
+    const weg = q => { const r = q.m.getElement().querySelector('i').getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - t.clientX, r.top + r.height / 2 - t.clientY) };
+    const [q, d] = [...orte, ...bars].filter(mini).map(q => [q, weg(q)]).sort((a, b) => a[1] - b[1])[0] || []; if (q && (mini(o) || d < 10)) n = q;
+  }
+  if (!mini(n) || n === benannt) oeffneOrt(n); else nenne(n);
+}
+function nenne(o) {
+  if (benannt && benannt !== o) { const e = benannt.m.getElement(); e?.classList.remove('name', 'drunter'); if (e?.classList.contains('mini')) benannt.m.setZIndexOffset(-800) }
+  benannt = o; if (!o) return;
+  const e = o.m.getElement(), b = e.querySelector('b'); e.classList.add('name'); e.classList.remove('drunter'); b.style.marginLeft = ''; o.m.setZIndexOffset(900);
+  // Am Rand und unter der Filterleiste weicht das Schild aus
+  let r = b.getBoundingClientRect(); if (r.top < $('oben').getBoundingClientRect().bottom + 4) e.classList.add('drunter');
+  r = b.getBoundingClientRect(); const x = r.left < 10 ? 10 - r.left : r.right > innerWidth - 10 ? innerWidth - 10 - r.right : 0; if (x) b.style.marginLeft = x + 'px';
 }
 function spitze() {
   if ($('karte').hidden) return;
@@ -207,7 +269,7 @@ function schliesse() {
 function karte(titel, absaetze, quellen, lesen) {
   $('karte').classList.toggle('lesen', !!lesen);
   if (titel === null) { $('karte').hidden = true; return }
-  $('karte').hidden = weg; $('titel').textContent = titel;
+  $('karte').hidden = weg; $('titel').textContent = titel; delete $('titel').dataset.weit; $('karte').classList.toggle('mitwo', !!lesen && ENTFERNUNG);
   $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
   const q = $('quellen'); q.hidden = !quellen?.length;
   if (quellen?.length) {
@@ -219,13 +281,13 @@ function karte(titel, absaetze, quellen, lesen) {
 const wo = o => { if (standort === 'offen') return T.bereit; const d = weit(o); return d < 8 ? T.da : T.weg(rund(d), richtung(o)) };
 function waehle(o, hand) {
   if (hand && o === gewaehlt && zustand !== 'bereit') { oeffne(); return }
-  halt(); klein = false; gewaehlt = o; vonHand = hand; ordne();
+  halt(); klein = false; gewaehlt = o; vonHand = hand; if (hand) nenne(null); ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
-  const voll = titel => karte(titel, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true);
-  if (hand) { voll(o.name); zeige(o) }
+  const voll = () => karte(o.name, [...(ENTFERNUNG ? [wo(o)] : []), ...texte[o.id].text], texte[o.id].quellen, true);
+  if (hand) { voll(); zeige(o) }
   // Weit weg: nur eine schmale Leiste, damit man sich selbst auf der Karte sieht. Antippen öffnet den Text.
-  else if (weit(o) > UMKREISE.at(-1)) { klein = true; voll(`${o.name} · ${strecke(rund(weit(o)), true)}`) }
+  else if (weit(o) > LEISTE) { klein = true; voll(); $('titel').dataset.weit = '\u00a0· ' + strecke(rund(weit(o)), true) }
   else karte(null);
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
@@ -284,7 +346,7 @@ async function finde(spielen, warten) {
     const p = await hole(warten);
     // Inzwischen selbst einen Ort angetippt: nur den Punkt setzen, sonst nichts ändern
     if (id !== lauf) { if (standort === 'offen' && setze(p)) { folge(); ordne() } return }
-    if (!setze(p)) { knopf('bereit', T.was, 'play'); karte(T.andersWo, [T.andersWoText]); return }
+    if (!setze(p)) { knopf('bereit', T.was, 'play'); karte(T.andersWo(), [T.andersWoText]); return }
     folge(); waehle(bester(), false);
     if (genau > GROB) { zentriere(); melde(grob()); return }
     if (!gewaehlt) return; mitgehen = true; rahme(); if (danach) start();
@@ -321,7 +383,7 @@ function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); kar
 
 function start() {
   const o = gewaehlt; geschoben = false; if (!vonHand) klein = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
-  const d = standort === 'offen' ? 0 : weit(o), fern = d > 150, h = fern ? himmel(o) : 0;
+  const d = standort === 'offen' ? 0 : weit(o), fern = ENTFERNUNG && d > FERN, h = fern ? himmel(o) : 0;
   vorlauf = fern ? zeiten.hinweis[h] : 0; zeile = -1;
   zeilen = [...(fern ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
   karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o); knopf('sucht', T.laedt, 'stopp');
@@ -347,7 +409,7 @@ for (const [f, t] of THEMEN) {
   const b = Object.assign(document.createElement('button'), {type: 'button', textContent: t}); b.dataset.f = f;
   b.onclick = () => { filtere(f); b.scrollIntoView({block: 'nearest', inline: 'nearest'}) }; $('filter').append(b);
 }
-// Sucht in englischem und deutschem Namen, ohne Rücksicht auf Umlaute und ß
+// Sucht im Namen und im Namen vor Ort, ohne Rücksicht auf Umlaute und ß
 const glatt = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[^a-z0-9 ]/g, '');
 const ae = s => s.replace(/[äöüÄÖÜ]/g, c => c.toLowerCase().normalize('NFD')[0] + 'e');
 const kartei = [...orte, ...bars].map(o => ({o, n: glatt(o.name), alle: (t => glatt(t) + ' ' + glatt(ae(t)))([o.name, o.lokal, o.wiki].join(' '))}));
@@ -376,6 +438,7 @@ $('leer').addEventListener('click', () => { zu(); $('feld').focus() });
 map.on('dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
 map.on('click', () => {
   if (!$('treffer').hidden) return zu(); $('feld').blur();
+  if (benannt) return nenne(null);
   if (!$('karte').hidden) { klein = true; groesse() }
 });
 $('schliessen').addEventListener('click', e => { e.stopPropagation(); schliesse() });
@@ -389,7 +452,7 @@ $('mitte').addEventListener('click', async () => {
   if (standort === 'echt' && genau <= GROB) { zentriere(); return }        // der Standort läuft schon mit
   knopf.classList.add('sucht');
   try {
-    if (!setze(await hole())) { melde(`${T.andersWo}. Tap any place on the map and listen from where you are.`); return }
+    if (!setze(await hole())) { melde(`${T.andersWo()}. Tap any place on the map and listen from where you are.`); return }
     folge(); if (zustand === 'bereit' && !vonHand) waehle(bester(), false); else ordne();
     zentriere(); if (genau > GROB) melde(grob());
   } catch (e) { melde(e?.code === 1 ? 'I can’t see where you are. Allow location for this page in your browser settings.' : 'I couldn’t find your position. Try again outside.') }

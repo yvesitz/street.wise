@@ -10,7 +10,7 @@ A second city, Boca Raton, lives in `boca-raton/` and opens at `/boca-raton/`. I
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
-- `stadt.json`: city name, map bounds, start point, list of map images
+- `stadt.json`: city name, map bounds, start point, list of map images, whether stories mention the distance (`entfernung`), New Year greeting at the bars (`gruss`)
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
 - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`

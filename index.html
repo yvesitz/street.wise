@@ -59,9 +59,18 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .ort.sel.re b{left:31px}.ort.sel.li b{right:31px}.ort.sel.ob b{bottom:28px}
 .ort:focus-visible{outline:none}
 .ort:focus-visible i{outline:3px solid var(--blue);outline-offset:4px}
-.ort.zu,.ort.ohne b{visibility:hidden}
+.ort.zu{visibility:hidden}
+.ort.mini i{left:-8px;top:-8px;width:16px;height:16px;border-radius:8px;border:2px solid #fff;box-shadow:0 1px 3px rgba(43,33,27,.45)}
+.ort.mini i::after{content:"";position:absolute;inset:-12px}
+.ort.mini.alt i{background:#8d8279}
+.ort.mini svg,.ort.mini b{display:none}
+.ort.mini.name i{left:-11px;top:-11px;width:22px;height:22px;border-radius:11px;border-width:3px}
+.ort.mini.name b{display:block;top:auto;bottom:17px;transform:translateX(-50%);max-width:220px;padding:10px 14px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(43,33,27,.3);font-size:16px;line-height:20px;font-weight:800;color:var(--ink);text-align:center;text-shadow:none}
+.ort.mini.name b::after{content:"\00a0›";color:var(--red)}
+.ort.mini.name.drunter b{top:17px;bottom:auto}
 .ich{display:grid!important;place-items:center;border-radius:50%;background:rgba(18,87,214,.2);cursor:grab}
 .ich::after{content:"";width:28px;height:28px;border-radius:50%;background:var(--blue);border:5px solid #fff}
+.ich.fest{pointer-events:none!important}
 .ich.platzhalter{background:rgba(74,64,56,.18)}
 .ich.platzhalter::after{background:#8d8379}
 .ich:focus-visible{outline:3px solid var(--blue)}
@@ -77,10 +86,11 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 #karte.klein{padding:12px 20px;cursor:pointer}
 #karte.klein h2{font-size:18px}
 .klein #text,.klein #quellen{display:none}
+.klein #titel[data-weit]::after{content:attr(data-weit)}
 #text{margin:4px 0 0;max-height:min(150px,26vh);overflow-y:auto}
 #text p{margin:0 0 8px}#text p:last-child{margin:0}
 .lesen #text{max-height:clamp(110px,calc(100vh - 490px),300px);max-height:clamp(110px,calc(100dvh - 490px),300px);padding-bottom:22px;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
-.lesen #text p:first-child{color:var(--soft);font-size:15px;font-weight:700}
+.mitwo #text p:first-child{color:var(--soft);font-size:15px;font-weight:700}
 .lesen #quellen{margin-top:4px}
 #quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
 #quellen a{color:var(--soft);display:inline-block;padding:2px 0}
