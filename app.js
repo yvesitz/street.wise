@@ -31,6 +31,7 @@ catch { $('karte').hidden = false; $('titel').textContent = 'street.wise'; $('te
 // Eine Stadt zu Fuß und eine mit dem Auto brauchen andere Maße, darum kann stadt.json sie ändern
 const UMKREISE = stadt.umkreise || [150, 400, 1000];      // Meter, der Reihe nach
 const FERN = stadt.fern || 150;                           // ab hier sagt die Stimme zuerst, in welcher Richtung der Ort liegt
+const ENTFERNUNG = stadt.entfernung !== false;            // false: Geschichten ohne Entfernung, weder gesprochen noch geschrieben
 const LEISTE = stadt.leiste || UMKREISE.at(-1);           // ab hier steht der Vorschlag mit Entfernung in einer schmalen Leiste
 const MERKER = 'gehoert' + (stadt.kurz ? '-' + stadt.kurz : '');
 
@@ -102,7 +103,8 @@ let gewaehlt = null, vonHand = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 for (const o of orte) {
   o.m = L.marker(o.pos, {icon: L.divIcon({className: o.thema === 'B' ? 'ort bar' : 'ort', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true}).addTo(map);
-  o.m.on('click', () => waehle(o, true));
+  o.m.on('click', e => tippe(o, e));
+  o.m.on('keypress', e => { if (e.originalEvent.key === 'Enter') tippe(o, e) });
   o.m.getElement()?.setAttribute('aria-label', o.name);
 }
 const punkt = L.marker(ich, {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', iconSize: [64, 64]})});
@@ -143,36 +145,81 @@ function freiraum(e) {
 function zeigePunkt(art) {
   standort = art; punkt.setLatLng(ich); if (!map.hasLayer(punkt)) punkt.addTo(map);
   if (art === 'echt') punkt.dragging.disable(); else punkt.dragging.enable();
+  punkt.getElement()?.classList.toggle('fest', art === 'echt');
   punkt.getElement()?.classList.remove('platzhalter');
   punkt.getElement()?.setAttribute('aria-label', art === 'echt' ? T.ich : T.ichZiehen);
 }
 punkt.on('dragend', () => { const p = punkt.getLatLng(); ich = [p.lat, p.lng]; standort = 'gezogen'; genau = 0; punkt.getElement()?.classList.remove('platzhalter'); if (zustand === 'bereit') waehle(bester(), false) });
 
-// Jeder sichtbare Ort trägt seinen Namen. Wo es zu eng ist, tauchen weitere erst beim Reinzoomen auf.
+// Kein Ort verschwindet: Wo Platz ist, steht er mit Symbol und Name, sonst als kleiner Punkt.
 function ordne() {
-  const z = map.getZoom(), belegt = [], me = map.project(ich, z);
-  if (map.hasLayer(punkt)) belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]);
+  const z = map.getZoom(), belegt = [], me = map.project(ich, z), punkte = [], symbole = [];
+  const stelle = new Map([...orte, ...bars].filter(passt).map(o => [o, map.project(o.pos, z)]));
+  if (map.hasLayer(punkt)) { belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]); symbole.push({x: me.x, y: me.y, k: 13}) }
   const rang = o => (o === gewaehlt ? 1e4 : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / (UMKREISE[0] / 6);
   for (const o of [...orte, ...bars].sort((a, b) => rang(b) - rang(a))) {
     const e = o.m.getElement(); if (!e) continue;
-    if (!passt(o) && o !== gewaehlt) { e.classList.add('zu'); e.classList.remove('sel', 'ohne'); e.tabIndex = -1; continue }
+    if (!passt(o) && o !== gewaehlt) { e.classList.add('zu'); e.classList.remove('sel', 'ohne', 'mini'); e.tabIndex = -1; continue }
     e.classList.toggle('sel', o === gewaehlt); e.classList.toggle('alt', o !== gewaehlt && gehoert.has(o.id));
-    o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0);
-    // Name unter, rechts, links oder über dem Symbol: die erste freie Stelle zählt
+    o.m.setZIndexOffset(o === gewaehlt ? 1000 : 0); e.classList.remove('mini'); e.firstChild.style.cssText = '';
+    // Name unter, rechts, links oder über dem Symbol: von den freien Stellen die, die am wenigsten andere Orte verdeckt
     const n = e.querySelector('b'), p = map.project(o.pos, z), k = o === gewaehlt ? 25 : 20, bw = n.offsetWidth, bh = n.offsetHeight;
     const lagen = {
       '': [p.x - Math.max(k, bw / 2 + 3), p.y - k, p.x + Math.max(k, bw / 2 + 3), p.y + k + bh + 4],
       re: [p.x - k, p.y - k, p.x + k + bw + 8, p.y + k], li: [p.x - k - bw - 8, p.y - k, p.x + k, p.y + k],
       ob: [p.x - Math.max(k, bw / 2 + 3), p.y - k - bh - 4, p.x + Math.max(k, bw / 2 + 3), p.y + k]};
-    let lage = Object.keys(lagen).find(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]));
+    const deckt = l => { let c = 0; for (const [q, w] of stelle) if (q !== o && w.x > lagen[l][0] && w.x < lagen[l][2] && w.y > lagen[l][1] && w.y < lagen[l][3]) c++; return c };
+    let lage = Object.keys(lagen).filter(l => !belegt.some(q => lagen[l][0] < q[2] && lagen[l][2] > q[0] && lagen[l][1] < q[3] && lagen[l][3] > q[1]))
+      .map(l => [l, deckt(l)]).sort((a, b) => a[1] - b[1])[0]?.[0];
     if (lage === undefined && o === gewaehlt) lage = '';
     for (const l of ['re', 'li', 'ob']) e.classList.toggle(l, l === lage);
     // Bars bleiben immer sichtbar, notfalls ohne Namen
-    const bar = bars.includes(o), zu = lage === undefined && !bar;
+    const bar = bars.includes(o), mini = lage === undefined && !bar;
     e.classList.toggle('ohne', lage === undefined && bar); if (bar) o.m.setZIndexOffset(-500);
-    e.classList.toggle('zu', zu); e.tabIndex = zu ? -1 : 0;
+    e.classList.remove('zu'); e.classList.toggle('mini', mini); e.tabIndex = 0;
+    if (mini) { o.m.setZIndexOffset(-800); punkte.push({e, x: p.x, y: p.y, dx: 0, dy: 0}) } else symbole.push({x: p.x, y: p.y, k: k - 2});
     if (lage !== undefined) belegt.push(lagen[lage]);
   }
+  ruecke(punkte, symbole);
+  nenne(benannt?.m.getElement()?.classList.contains('mini') ? benannt : null);
+}
+// Ein Punkt, der unter einem Symbol oder einem anderen Punkt läge, rückt ein kleines Stück zur Seite (höchstens 36 Pixel)
+function ruecke(punkte, symbole) {
+  for (let r = 0; r < 8; r++) punkte.forEach((a, i) => {
+    for (const s of symbole) {
+      let x = a.x + a.dx - s.x, y = a.y + a.dy - s.y; const d = Math.max(Math.abs(x), Math.abs(y)), soll = s.k + 6; if (d >= soll) continue;
+      if (d < 1) { x = Math.cos(i * 2.4); y = Math.sin(i * 2.4) }
+      const f = soll / Math.max(Math.abs(x), Math.abs(y)); a.dx = s.x + x * f - a.x; a.dy = s.y + y * f - a.y;
+    }
+    for (const b of punkte) {
+      if (b === a) continue; let x = a.x + a.dx - b.x - b.dx, y = a.y + a.dy - b.y - b.dy; const d = Math.hypot(x, y); if (d >= 12) continue;
+      if (d < .5) { x = Math.cos(i * 2.4); y = Math.sin(i * 2.4) } const f = (12 - d) / 2 / (d < .5 ? 1 : d);
+      a.dx += x * f; a.dy += y * f; b.dx -= x * f; b.dy -= y * f;
+    }
+    for (const b of punkte) { const d = Math.hypot(b.dx, b.dy); if (d > 36) { b.dx *= 36 / d; b.dy *= 36 / d } }
+  });
+  for (const a of punkte) a.e.firstChild.style.cssText = `left:${Math.round(a.dx)}px;top:${Math.round(a.dy)}px`;
+}
+// Tippen: Steht der Name schon da, öffnet sich die Geschichte. Ein Punkt zeigt zuerst seinen Namen, der zweite Tipp öffnet sie.
+let benannt = null;
+function tippe(o, e) {
+  const mini = q => q.m.getElement()?.classList.contains('mini'), t = e.originalEvent;
+  let n = o; const schrift = t?.target.closest?.('b');
+  // Punkte liegen oft dicht zusammen oder halb unter einem Namen: es zählt der, der dem Finger am nächsten ist
+  if (t?.clientX !== undefined && (mini(o) ? !schrift : schrift)) {
+    const weg = q => { const r = q.m.getElement().querySelector('i').getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - t.clientX, r.top + r.height / 2 - t.clientY) };
+    const [q, d] = orte.filter(mini).map(q => [q, weg(q)]).sort((a, b) => a[1] - b[1])[0] || []; if (q && (mini(o) || d < 10)) n = q;
+  }
+  if (!mini(n)) { nenne(null); waehle(n, true); return }
+  if (n === benannt) { nenne(null); waehle(n, true) } else nenne(n);
+}
+function nenne(o) {
+  if (benannt && benannt !== o) { const e = benannt.m.getElement(); e?.classList.remove('name', 'drunter'); if (e?.classList.contains('mini')) benannt.m.setZIndexOffset(-800) }
+  benannt = o; if (!o) return;
+  const e = o.m.getElement(), b = e.querySelector('b'); e.classList.add('name'); e.classList.remove('drunter'); b.style.marginLeft = ''; o.m.setZIndexOffset(900);
+  // Am Rand und unter der Filterleiste weicht das Schild aus
+  let r = b.getBoundingClientRect(); if (r.top < $('oben').getBoundingClientRect().bottom + 4) e.classList.add('drunter');
+  r = b.getBoundingClientRect(); const x = r.left < 10 ? 10 - r.left : r.right > innerWidth - 10 ? innerWidth - 10 - r.right : 0; if (x) b.style.marginLeft = x + 'px';
 }
 function spitze() {
   if ($('karte').hidden) return;
@@ -215,7 +262,7 @@ function schliesse() {
 function karte(titel, absaetze, quellen, lesen) {
   $('karte').classList.toggle('lesen', !!lesen);
   if (titel === null) { $('karte').hidden = true; return }
-  $('karte').hidden = weg; $('titel').textContent = titel;
+  $('karte').hidden = weg; $('titel').textContent = titel; delete $('titel').dataset.weit; $('karte').classList.toggle('mitwo', !!lesen && ENTFERNUNG);
   $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
   const q = $('quellen'); q.hidden = !quellen?.length;
   if (quellen?.length) {
@@ -227,13 +274,13 @@ function karte(titel, absaetze, quellen, lesen) {
 const wo = o => { if (standort === 'offen') return T.bereit; const d = weit(o); return d < 8 ? T.da : T.weg(rund(d), richtung(o)) };
 function waehle(o, hand) {
   if (hand && o === gewaehlt && zustand !== 'bereit') { oeffne(); return }
-  halt(); klein = false; gewaehlt = o; vonHand = hand; ordne();
+  halt(); klein = false; gewaehlt = o; vonHand = hand; if (hand) nenne(null); ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
-  const voll = titel => karte(titel, [wo(o), ...texte[o.id].text], texte[o.id].quellen, true);
-  if (hand) { voll(o.name); zeige(o) }
+  const voll = () => karte(o.name, [...(ENTFERNUNG ? [wo(o)] : []), ...texte[o.id].text], texte[o.id].quellen, true);
+  if (hand) { voll(); zeige(o) }
   // Weit weg: nur eine schmale Leiste, damit man sich selbst auf der Karte sieht. Antippen öffnet den Text.
-  else if (weit(o) > LEISTE) { klein = true; voll(`${o.name} · ${strecke(rund(weit(o)), true)}`) }
+  else if (weit(o) > LEISTE) { klein = true; voll(); $('titel').dataset.weit = '\u00a0· ' + strecke(rund(weit(o)), true) }
   else karte(null);
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
@@ -329,7 +376,7 @@ function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); kar
 
 function start() {
   const o = gewaehlt; geschoben = false; if (!vonHand) klein = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
-  const d = standort === 'offen' ? 0 : weit(o), fern = d > FERN, h = fern ? himmel(o) : 0;
+  const d = standort === 'offen' ? 0 : weit(o), fern = ENTFERNUNG && d > FERN, h = fern ? himmel(o) : 0;
   vorlauf = fern ? zeiten.hinweis[h] : 0; zeile = -1;
   zeilen = [...(fern ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
   karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o); knopf('sucht', T.laedt, 'stopp');
@@ -384,6 +431,7 @@ $('leer').addEventListener('click', () => { zu(); $('feld').focus() });
 map.on('dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
 map.on('click', () => {
   if (!$('treffer').hidden) return zu(); $('feld').blur();
+  if (benannt) return nenne(null);
   if (!$('karte').hidden) { klein = true; groesse() }
 });
 $('schliessen').addEventListener('click', e => { e.stopPropagation(); schliesse() });
