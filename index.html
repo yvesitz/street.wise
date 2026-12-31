@@ -96,6 +96,11 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 @keyframes s{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 #zeit{position:absolute!important;right:22px;font-size:16px;font-weight:700}
 #fuss{position:relative;display:flex;justify-content:center;width:100%}
+#zurueck{position:absolute;left:calc(50% - min(342px,100%)/2);top:0;display:grid;place-items:center;width:66px;height:56px;padding:0 0 0 6px;border:0;border-right:1px solid rgba(255,255,255,.28);border-radius:28px 0 0 28px;background:none;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#zurueck:active{background:rgba(255,255,255,.18)}
+#zurueck:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+#zurueck svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#zurueck text{fill:currentColor;stroke:none;font:800 8.5px "Albert Sans",system-ui,sans-serif;text-anchor:middle}
 #test{position:absolute;left:0;bottom:env(safe-area-inset-bottom);z-index:2;margin:0;padding:3px 8px;border-radius:0 8px 0 0;background:var(--land);color:var(--soft);font-size:12px;line-height:17px;pointer-events:none}
 #oben{position:absolute;left:0;right:0;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top)) 16px 0;pointer-events:none}
 #oben>*{pointer-events:auto}
@@ -149,7 +154,7 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 <p id="test">Test version</p>
 <div id="unten">
 <section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><div id="kopf"><h2 id="titel"></h2><button id="auf" type="button" aria-label="Show the text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="schliessen" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div id="text" role="status"></div><p id="quellen" hidden></p></section>
-<div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button></div>
+<div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button><button id="zurueck" type="button" aria-label="Back 10 seconds" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a8.6 8.6 0 1 1-8.1 5.7M12 1.2 8.7 4.2 12 7.2"/><text x="12" y="16">10</text></svg></button></div>
 </div>
 <script src="lib/leaflet.js"></script>
 <script src="app.js"></script>
