@@ -189,7 +189,7 @@ function knopf(z, wort, bild) {
   zustand = z; $('wort').textContent = wort; $('bild').setAttribute('d', BILD[bild]);
   const aktiv = z === 'spielt' || z === 'pause';
   $('los').classList.toggle('laeuft', aktiv || z === 'sucht'); $('los').classList.toggle('sucht', z === 'sucht');
-  $('los').classList.toggle('breit', z !== 'bereit');
+  $('los').classList.toggle('breit', z !== 'bereit'); $('zurueck').hidden = !aktiv;
   if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' }
 }
 // Die Textkarte lässt sich verkleinern (nur der Name bleibt) oder schließen. Der Ton läuft dabei weiter.
@@ -314,6 +314,8 @@ function tick() {
 }
 function spielt() { if (zustand !== 'spielt') { clearTimeout(geduld); knopf('spielt', T.pause, 'pause'); clearInterval(uhr); uhr = setInterval(tick, 300); tick() } }
 function pausiert() { if (zustand === 'spielt') { clearInterval(uhr); knopf('pause', T.weiter, 'play'); tick() } }
+// Linkes Ende des Knopfs: 10 Sekunden zurück, auch in der Pause und mehrmals hintereinander. Weiter geht es erst mit dem Knopf selbst.
+function zurueck() { if (zustand !== 'spielt' && zustand !== 'pause') return; ton.currentTime = Math.max(0, ton.currentTime - 10); tick() }
 function fertigGehoert() { clearInterval(uhr); gehoert.add(gewaehlt.id); merke(); waehle(naechster(), false) }
 function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
 
@@ -409,6 +411,8 @@ $('los').addEventListener('click', () => {
   }
   else { gehoert.clear(); merke(); waehle(bester(), false) }
 });
+
+$('zurueck').addEventListener('click', zurueck);
 
 // ---------- Installieren ----------
 // Android fragt direkt. Das iPhone erlaubt das keiner Webseite, dort zeigt der Knopf die Schritte.
