@@ -8,7 +8,7 @@ Test version, not officially launched. This branch is the Boca Raton version. Th
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
-- `stadt.json`: city name, map bounds, start point, list of map images, and what differs from city to city: units (`einheit`), search circles (`umkreise`), from where a place counts as further away (`fern`, `leiste`), New Year greeting (`gruss`)
+- `stadt.json`: city name, map bounds, start point, list of map images, and what differs from city to city: units (`einheit`), search circles (`umkreise`), from where a place counts as further away (`fern`, `leiste`), whether stories mention the distance (`entfernung`), New Year greeting (`gruss`)
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
 - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
