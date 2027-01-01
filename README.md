@@ -2,8 +2,8 @@
 
 One button. The story of the place in front of you.
 
-A simple audio guide for Berlin that runs in the browser: 127 places, English, no sign-up.
-Test version, not officially launched.
+A simple audio guide for Berlin that runs in the browser: 151 places, English, no sign-up.
+Test version, not officially launched. 24 of the places are beer places from [Wegbier](https://wegbier.eu), each with its own story.
 
 A second city, Boca Raton, lives in `boca-raton/` and opens at `/boca-raton/`. It is a copy of the `boca-raton` branch with its own places, map and audio.
 
@@ -12,7 +12,7 @@ A third city, Cologne, lives in `cologne/` and opens at `/cologne/`: 123 places 
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
-- `stadt.json`: city name, map bounds, start point, list of map images, whether stories mention the distance (`entfernung`), New Year greeting at the bars (`gruss`)
+- `stadt.json`: city name, map bounds, start point, list of map images, whether stories mention the distance (`entfernung`)
 - `orte.json`: places with position, outline and topic
 - `geschichten-en.json`: the stories with their sources
 - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`

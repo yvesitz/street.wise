@@ -2,7 +2,7 @@
 // Audios laufen bewusst nicht hierüber, sie werden immer frisch geladen.
 // Wichtig: Wenn sich Bilder in m/ oder Dateien in lib/ ändern, die Nummer hochzählen.
 const LAGER = 'street.wise-1';
-const HUELLE = ['./', 'app.js', 'stadt.json', 'orte.json', 'bars.json', 'geschichten-en.json', 'audio/zeiten.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
+const HUELLE = ['./', 'app.js', 'stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
   ...['500', '700', '800'].flatMap(w => [`lib/albert-sans-latin-${w}-normal.woff2`, `lib/albert-sans-latin-ext-${w}-normal.woff2`])];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(LAGER).then(c => c.addAll(HUELLE.map(d => new Request(d, {cache: 'reload'})))).then(() => self.skipWaiting())));
