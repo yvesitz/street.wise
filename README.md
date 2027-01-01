@@ -2,19 +2,20 @@
 
 One button. The story of the place in front of you.
 
-A simple audio guide that runs in the browser: 361 places in three cities, English, no sign-up. Test version, not officially launched.
+A simple audio guide that runs in the browser: 363 places in three cities, English, no sign-up. Test version, not officially launched.
 
 | City | Places | Link |
 | --- | --- | --- |
 | Berlin | 151 | `?city=berlin` |
 | Cologne | 123 | `?city=cologne` |
-| Boca Raton, Florida | 87 | `?city=boca-raton` |
+| Boca Raton, Florida | 89 | `?city=boca-raton` |
 
 The beer places in Berlin and Cologne come from [Wegbier](https://wegbier.eu), each with its own story.
 
 ## What it does
 
 - **Map**: the red button tells the story of the best place near you. Tap any place to read or hear it
+- **Discover**: places marked in blue (so far eight nature places around Boca Raton) have four or five topics to explore, as tiles. Each has a picture, a short story and something to look for
 - **City**: picked by your location, or by hand in the menu at the top
 - **Trip**: suggests a tour for the time you have. Add, remove or swap stops
 - **Navigate**: the way to the next stop with turns, a short sound on arrival, then its story
@@ -28,11 +29,15 @@ The beer places in Berlin and Cologne come from [Wegbier](https://wegbier.eu), e
   - `stadt.json`: map bounds, start point, list of map images, ways of getting around
   - `orte.json`: places with position, outline and topic
   - `geschichten-en.json`: the stories with their sources
-  - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
+  - `themen-en.json` (only Boca Raton so far): the topics of the blue places with text, picture, sources and season. These places have `"mehr": true` in `orte.json`
+  - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`. Topics are `<place>-<topic>.mp3`
   - `m/`: map images
   - `index.html`: keeps the old city links working
 - `lib/`: map library, font, icons and sounds, all served from here
 - `sw.js`: lets the app open without a connection (texts and seen map parts, not audio). Raise its number when files in `m/` or `lib/` change
+
+Optional fields in `orte.json`: `zugang` (where the route ends, for example the ferry dock), `ausflug: false` (never suggested for a trip) and `hinweis` (one line above the text).
+In `stadt.json`, map images added later go under `16+`, `17+`, so the older ones keep their numbers.
 
 To add a city, add its folder and an entry in `staedte.json`.
 

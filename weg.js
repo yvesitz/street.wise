@@ -9,8 +9,10 @@ const ART = {
   bike: {tempo: 230, umweg: 1.3, extra: 1, da: 30, daneben: 35, zoom: 16},
   car: {tempo: 500, umweg: 1.4, extra: 4, da: 60, daneben: 50, zoom: 15}
 };
-// So lange bleibt man: zuhören und schauen. In Bars und beim Essen länger
-const BLEIBT = {B: 25, E: 15}, bleibt = o => BLEIBT[o.thema] || 7;
+// So lange bleibt man: zuhören und schauen. In Bars, beim Essen und bei den blauen Orten mit mehreren Themen länger
+const BLEIBT = {B: 25, E: 15}, bleibt = o => o.mehr ? 25 : BLEIBT[o.thema] || 7;
+// M: die blauen Orte. Ein Ort mit „ausflug“: false wird nie von selbst vorgeschlagen (die Insel: dorthin fährt nur manchmal ein Boot)
+const mag = (o, themen) => !themen.length || themen.includes(o.thema) || (!!o.mehr && themen.includes('M')), vonSelbst = o => o.ausflug !== false;
 const weite = (a, b) => Math.hypot((a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180), (a[0] - b[0]) * 111200);
 const fahrt = (a, b, art) => weite(a, b) * ART[art].umweg / ART[art].tempo;
 
@@ -41,7 +43,7 @@ function schlageVor(w) {
 }
 function plane({orte, start, minuten, art, themen, gehoert, zufall = Math.random, max = Math.max(8, Math.min(18, Math.round(minuten / 12)))}, naehe) {
   const gemischt = !themen.length, grenze = {B: gemischt ? (art === 'car' ? 0 : Math.floor(minuten / 120)) : 99, E: gemischt ? Math.floor(minuten / 90) : 99};
-  const k = orte.filter(o => gemischt || themen.includes(o.thema)).filter(o => !(o.thema === 'B' && art === 'car'))
+  const k = orte.filter(o => vonSelbst(o) && mag(o, themen)).filter(o => !(o.thema === 'B' && art === 'car'))
     .map(o => ({o, wert: (o.g + o.w) ** 1.6 * (gehoert?.has(o.id) ? .25 : 1) * (.75 + .5 * zufall())}));
   let l = [];
   for (;;) {
@@ -65,7 +67,7 @@ function plane({orte, start, minuten, art, themen, gehoert, zufall = Math.random
 function ersatz({orte, start, halte, weg, art, themen, gehoert, ohne}) {
   const rest = halte.filter(o => o !== weg), soll = dauer(start, halte, art) + 6, gemischt = !themen.length; let best = null;
   for (const o of orte) {
-    if (halte.includes(o) || ohne.has(o.id) || (o.thema === 'B' && (art === 'car' || (gemischt && weg.thema !== 'B'))) || !(gemischt || themen.includes(o.thema) || o.thema === weg.thema)) continue;
+    if (halte.includes(o) || ohne.has(o.id) || (o.thema === 'B' && (art === 'car' || (gemischt && weg.thema !== 'B'))) || !vonSelbst(o) || !(mag(o, themen) || o.thema === weg.thema)) continue;
     for (let i = 0; i <= rest.length; i++) {
       const d = dauer(start, [...rest.slice(0, i), o, ...rest.slice(i)], art); if (d > soll) continue;
       const q = (o.g + o.w) * (gehoert?.has(o.id) ? .4 : 1) - Math.max(0, d - soll + 6) * 1.5 - weite(o.pos, weg.pos) / 150; if (!best || q > best.q) best = {q, o};
