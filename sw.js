@@ -1,8 +1,8 @@
 // Lässt street.wise auch ohne Netz aufgehen: Texte, Orte und schon gesehene Kartenteile kommen dann aus dem Speicher.
-// Audios laufen bewusst nicht hierüber, sie werden immer frisch geladen.
+// Eine Stadt kommt in den Speicher, sobald sie einmal geöffnet war. Audios laufen bewusst nicht hierüber, sie werden immer frisch geladen.
 // Wichtig: Wenn sich Bilder in m/ oder Dateien in lib/ ändern, die Nummer hochzählen.
-const LAGER = 'street.wise-1';
-const HUELLE = ['./', 'app.js', 'stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
+const LAGER = 'street.wise-2';
+const HUELLE = ['./', 'app.js', 'weg.js', 'staedte.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
   ...['500', '700', '800'].flatMap(w => [`lib/albert-sans-latin-${w}-normal.woff2`, `lib/albert-sans-latin-ext-${w}-normal.woff2`])];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(LAGER).then(c => c.addAll(HUELLE.map(d => new Request(d, {cache: 'reload'})))).then(() => self.skipWaiting())));
@@ -17,6 +17,6 @@ self.addEventListener('fetch', e => {
   const merke = a => { if (a.ok && a.status === 200) { const k = a.clone(); e.waitUntil(caches.open(LAGER).then(c => c.put(u.pathname, k)).catch(() => {})) } return a };
   const lager = () => caches.open(LAGER).then(c => c.match(u.pathname));
   // Karte und Schrift ändern sich nie: zuerst aus dem Speicher. Alles andere zuerst aus dem Netz, damit niemand eine alte Fassung sieht (no-cache: immer beim Server nachfragen).
-  if (/^(m|lib)\//.test(pfad)) e.respondWith(lager().then(a => a || fetch(r).then(merke)));
+  if (/^([a-z-]+\/m|lib)\//.test(pfad)) e.respondWith(lager().then(a => a || fetch(r).then(merke)));
   else e.respondWith(fetch(r, {cache: 'no-cache'}).then(merke).catch(() => lager().then(a => a || Response.error())));
 });
