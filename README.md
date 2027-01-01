@@ -7,6 +7,8 @@ Test version, not officially launched.
 
 A second city, Boca Raton, lives in `boca-raton/` and opens at `/boca-raton/`. It is a copy of the `boca-raton` branch with its own places, map and audio.
 
+A third city, Cologne, lives in `cologne/` and opens at `/cologne/`: 123 places with their own map and audio. The app itself (`app.js`) is the same file as for Berlin. The beer places come from [Wegbier](https://wegbier.eu) and have full stories of their own.
+
 ## How it works
 
 - `index.html`, `app.js`: the whole app, no build step
