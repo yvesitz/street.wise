@@ -1,6 +1,7 @@
 // street.wise: Städte, Karte, Standort, Auswahl, Vorlesen, Ausflug, Navigation
 // Jede Stadt hat ihren Ordner (Liste in staedte.json) mit stadt.json, orte.json, geschichten-en.json, m (Kartenbilder, durchgezählt
 // in der Reihenfolge von stadt.json) und audio (eine MP3 je Ort, Zeiten in audio/zeiten.json). Das Rechnen für die Wege steht in weg.js.
+// Orte mit "mehr": true haben dazu mehrere Themen in themen-en.json. Sie stehen blau auf der Karte und öffnen ein Blatt mit Kacheln.
 (async () => {
 const $ = id => document.getElementById(id);
 // Entfernung in Worten: bis 1 km in Metern, darüber in Kilometern. In Städten mit einheit "mi": Fuß und Meilen
@@ -36,7 +37,8 @@ const stadtBei = p => STAEDTE.find(s => drin(s, p));
 // Knapp außerhalb (bis 150 km) zählt die nächste Stadt
 const stadtNahe = p => STAEDTE.map(s => [s, WEG.weite(p, [(s.grenzen[0][0] + s.grenzen[1][0]) / 2, (s.grenzen[0][1] + s.grenzen[1][1]) / 2])]).filter(x => x[1] < 150000).sort((a, b) => a[1] - b[1])[0]?.[0];
 const vorrat = new Map();
-const holeStadt = id => { if (!vorrat.has(id)) vorrat.set(id, Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json'].map(d => lade(`${id}/${d}`))).catch(e => { vorrat.delete(id); throw e })); return vorrat.get(id) };
+const holeStadt = id => { if (!vorrat.has(id)) vorrat.set(id, Promise.all(['stadt.json', 'orte.json', 'geschichten-en.json', 'audio/zeiten.json'].map(d => lade(`${id}/${d}`)))
+  .then(async d => [...d, d[1].some(o => o.mehr) ? await lade(`${id}/themen-en.json`).catch(() => ({})) : {}]).catch(e => { vorrat.delete(id); throw e })); return vorrat.get(id) };
 // Von Hand gewählt (Menü oder Link mit ?city=): dann wechselt der Standort die Stadt nicht mehr von selbst
 const gewuenscht = stadtMit(new URLSearchParams(location.search).get('city'));
 let ausgesucht = !!gewuenscht; if (location.search) history.replaceState(null, '', location.pathname);
@@ -44,7 +46,7 @@ let ausgesucht = !!gewuenscht; if (location.search) history.replaceState(null, '
 const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' } })();
 const ersteStadt = gewuenscht || stadtMit(lies('sw-stadt')) || STAEDTE.find(s => s.zone.some(z => zone.startsWith(z))) || STAEDTE[0];
 
-let stadt, orte = [], texte, zeiten, UMKREISE, FERN, ENTFERNUNG, LEISTE, MERKER, KX, rahmen, da, kartei = [], kacheln = null;
+let stadt, orte = [], texte, zeiten, themen = {}, UMKREISE, FERN, ENTFERNUNG, LEISTE, MERKER, KX, rahmen, da, kartei = [], kacheln = null;
 // Standort: 'offen' (noch nicht gefragt), 'echt' (vom Gerät) oder 'gezogen' (Punkt von Hand gesetzt)
 let standort = 'offen', ich = [0, 0], gehoert = new Set(), genau = 0;
 const merke = () => schreib(MERKER, [...gehoert]);
@@ -63,13 +65,19 @@ function weit(o) {
     if ((ay > 0) !== (by > 0) && 0 < (bx - ax) * -ay / (by - ay) + ax) innen = !innen;
   }
   const zu = o.rand[0][0] === o.rand.at(-1)[0] && o.rand[0][1] === o.rand.at(-1)[1];
-  return innen && zu ? 0 : d;
+  return innen && zu ? 0 : o.zugang ? Math.min(d, Math.hypot(...xy(o.zugang))) : d;
 }
+// Wohin der Weg führt: zum Eingang, wenn einer angegeben ist (bei der Insel der Anleger), sonst an den Rand des Ortes
+const eingang = (o, von) => o.zugang || WEG.anRand(o.rand, von);
+// Orte mit mehreren Themen. Was gerade zu sehen ist (Jahreszeit), steht vorn
+const heute = (d => (d.getMonth() + 1) * 100 + d.getDate())(new Date()), zahl = ([m, t]) => m * 100 + t;
+const inZeit = t => !!t.season && (([a, b]) => a <= b ? heute >= a && heute <= b : heute >= a || heute <= b)(t.season.map(zahl));
+const mehrVon = o => o?.mehr && themen[o.id]?.length ? themen[o.id] : null;
 const himmel = o => { const [x, y] = xy(o.pos); return Math.round(Math.atan2(x, y) / (Math.PI / 4) + 8) % 8 }, richtung = o => T.himmel[himmel(o)];
 const rund = m => meilen() ? m : m < 100 ? Math.round(m / 5) * 5 : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 100) * 100;
-// Filter: '' alles, sonst ein Thema (G, A, K, E, B). Er gilt auch für den Vorschlag des Knopfs.
+// Filter: '' alles, M die blauen Orte mit mehreren Themen, sonst ein Thema (G, A, K, E, B). Er gilt auch für den Vorschlag des Knopfs.
 let filter = '';
-const passt = o => !filter || o.thema === filter;
+const passt = o => !filter || (filter === 'M' ? !!mehrVon(o) : o.thema === filter);
 function bester() {
   const moeglich = orte.filter(passt), frei = moeglich.filter(o => !gehoert.has(o.id)).map(o => ({o, d: weit(o)}));
   for (const lim of UMKREISE) {
@@ -98,17 +106,20 @@ const Kacheln = L.GridLayer.extend({createTile(c, fertigGeladen) {
 }});
 
 const SYMBOL = {
+  M: '<path d="M6 18.5C3.5 10 9 4.5 20 4c.5 11-5 16.5-14 14.5zM4 21c2.5-5.5 6-9 11-12"/>',
   G: '<path d="M4 21h16M5 9l7-5 7 5zM7 9v9M12 9v9M17 9v9"/>',
   A: '<path d="M4 21V11a8 8 0 0 1 16 0v10M9 21v-8a3 3 0 0 1 6 0v8M3 21h18"/>',
   K: '<path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/>',
   E: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8"/>',
   B: '<path d="M6 8h9v12H6zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 1-4.5 3.5 3.5 0 0 1 6 0A2.5 2.5 0 0 1 15 8M9 12v4M12 12v4"/>'
 };
+// Blaue Orte haben ihr eigenes Zeichen, damit sie nicht nur an der Farbe zu erkennen sind
+const zeichen = o => SYMBOL[mehrVon(o) ? 'M' : o.thema], farbe = o => mehrVon(o) ? 'blau' : o.thema === 'B' ? 'bar' : '', artWort = o => THEMEN.find(t => t[0] === (mehrVon(o) ? 'M' : o.thema))[1];
 let gewaehlt = null, vonHand = false;
 const punkt = L.marker([0, 0], {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', html: '<span class="blick"></span>', iconSize: [64, 64]})});
 function schild(o) {
   if (!o.m) {
-    o.m = L.marker(o.pos, {icon: L.divIcon({className: o.thema === 'B' ? 'ort bar' : 'ort', iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true});
+    o.m = L.marker(o.pos, {icon: L.divIcon({className: ('ort ' + farbe(o)).trim(), iconSize: null, html: `<div><i><svg viewBox="0 0 24 24" aria-hidden="true">${zeichen(o)}</svg></i><b>${esc(o.name)}</b></div>`}), alt: o.name, riseOnHover: true});
     o.m.on('click', e => tippe(o, e));
     o.m.on('keypress', e => { if (e.originalEvent.key === 'Enter') tippe(o, e) });
     o.m.on('add', () => o.m.getElement()?.setAttribute('aria-label', o.name));
@@ -116,9 +127,10 @@ function schild(o) {
   o.m.addTo(map);
 }
 // Alles austauschen, was zu einer Stadt gehört
-function setzeStadt(s, [einst, o, t, z]) {
+function setzeStadt(s, [einst, o, t, z, mehr]) {
+  mehrWeg();
   for (const x of orte) x.m.remove(); punkt.remove(); kreis.remove(); kacheln?.remove();
-  stadt = {...einst, id: s.id}; orte = []; texte = t; zeiten = z; gewaehlt = benannt = null; vonHand = false; MASSE.clear();
+  stadt = {...einst, id: s.id}; orte = []; texte = t; zeiten = z; themen = mehr; for (const l of Object.values(themen)) l.sort((a, b) => inZeit(b) - inZeit(a)); gewaehlt = benannt = null; vonHand = false; MASSE.clear();
   // Eine Stadt zu Fuß und eine mit dem Auto brauchen andere Maße, darum kann stadt.json sie ändern
   UMKREISE = stadt.umkreise || [150, 400, 1000];           // Meter, der Reihe nach
   FERN = stadt.fern || 150;                                // ab hier sagt die Stimme zuerst, in welcher Richtung der Ort liegt
@@ -127,11 +139,14 @@ function setzeStadt(s, [einst, o, t, z]) {
   MERKER = 'gehoert' + (stadt.kurz ? '-' + stadt.kurz : ''); gehoert = new Set(lies(MERKER, []));
   standort = 'offen'; ich = stadt.start.slice(); KX = 111320 * Math.cos(stadt.start[0] * Math.PI / 180); genau = 0;
   rahmen = L.latLngBounds(...stadt.grenzen); let nr = 0;
-  da = Object.fromEntries(Object.entries(stadt.kacheln).map(([z, l]) => [z, new Map(l.split(' ').map(k => [k, ++nr]))]));
+  // „16+“ sind später dazugekommene Bilder: sie zählen hinten weiter, damit die alten ihre Nummer behalten
+  da = {}; for (const [z, l] of Object.entries(stadt.kacheln)) { const m = da[parseInt(z)] ??= new Map(); for (const k of l.split(' ')) m.set(k, ++nr) }
   map.setMaxBounds(null); map.setMinZoom(0); map.setView(ich, stadt.zoom, {animate: false}); map.setMinZoom(stadt.zoomMin); map.setMaxBounds(rahmen.pad(.12));
   kacheln = new Kacheln({tileSize: stadt.kachel, minZoom: stadt.zoomMin, maxZoom: 19, bounds: rahmen, keepBuffer: 1, da, ordner: s.id}).addTo(map);
   orte = o; orte.forEach(schild); kartei = orte.map(o => ({o, n: glatt(o.name), alle: (t => glatt(t) + ' ' + glatt(ae(t)))([o.name, o.lokal, o.wiki].join(' '))}));
   $('map').setAttribute('aria-label', 'Map of ' + stadt.name); $('stadtname').textContent = stadt.name; $('stadtwahl').setAttribute('aria-label', 'City: ' + stadt.name); schreib('sw-stadt', s.id);
+  const e = lies('sw-mehr-' + s.id, {}); themaWar = new Set(e.g || []); entdeckt = new Set(e.f || []);
+  $('filter').querySelector('[data-f=M]').hidden = !orte.some(mehrVon);
   ladeAusflug();
 }
 // hand: im Menü gewählt. Sonst hat der Standort entschieden
@@ -159,7 +174,7 @@ function ordne() {
   const halte = tab === 'herz' ? [...herz] : naviIds(), nurHalte = tab !== 'karte' && halte.length > 0, gewaehlt = tab === 'karte' || navi?.da ? aktiv() : null, zeigt = o => nurHalte ? halte.includes(o.id) : passt(o) || halte.includes(o.id);
   const stelle = new Map(orte.filter(zeigt).map(o => [o, map.project(o.pos, z)]));
   if (map.hasLayer(punkt)) { belegt.push([me.x - 18, me.y - 18, me.x + 18, me.y + 18]); symbole.push({x: me.x, y: me.y, k: 13}) }
-  const rang = o => (o === gewaehlt ? 1e4 : 0) + (halte.includes(o.id) ? 500 - halte.indexOf(o.id) : 0) - (gehoert.has(o.id) ? 10 : 0) + o.g + o.w - weit(o) / (UMKREISE[0] / 6);
+  const rang = o => (o === gewaehlt ? 1e4 : 0) + (halte.includes(o.id) ? 500 - halte.indexOf(o.id) : 0) - (gehoert.has(o.id) ? 10 : 0) + (mehrVon(o) ? 14 : 0) + o.g + o.w - weit(o) / (UMKREISE[0] / 6);
   for (const o of orte.slice().sort((a, b) => rang(b) - rang(a))) {
     const e = o.m.getElement(); if (!e) continue;
     const hn = tab === 'herz' ? 0 : halte.indexOf(o.id) + 1; e.classList.toggle('halt', hn > 0); e.classList.toggle('war', hn > 0 && !!navi && (hn - 1 < navi.i)); e.querySelector('i').dataset.nr = hn || '';
@@ -181,7 +196,7 @@ function ordne() {
     for (const l of ['re', 'li', 'ob']) e.classList.toggle(l, l === lage);
     const mini = lage === undefined;
     e.classList.remove('zu'); e.classList.toggle('mini', mini); e.tabIndex = 0;
-    if (mini) { o.m.setZIndexOffset(hn ? 700 - hn : -800); punkte.push({e, x: p.x, y: p.y, dx: 0, dy: 0}) } else symbole.push({x: p.x, y: p.y, k: k - 2});
+    if (mini) { o.m.setZIndexOffset(hn ? 700 - hn : mehrVon(o) ? -700 : -800); punkte.push({e, x: p.x, y: p.y, dx: 0, dy: 0}) } else symbole.push({x: p.x, y: p.y, k: k - 2});
     if (lage !== undefined) belegt.push(lagen[lage]);
   }
   ruecke(punkte, symbole);
@@ -255,7 +270,7 @@ function knopf(z, wort, bild) {
   const aktiv = z === 'spielt' || z === 'pause';
   document.body.classList.toggle('ton', aktiv); $('los').classList.toggle('laeuft', aktiv || z === 'sucht'); $('los').classList.toggle('sucht', z === 'sucht');
   $('los').classList.toggle('breit', z !== 'bereit'); $('zurueck').hidden = !aktiv;
-  if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' } messe();
+  if (!aktiv) { $('voll').style.width = ''; $('zeit').textContent = '' } stumm(); messe();
 }
 // Die Textkarte lässt sich verkleinern (nur der Name bleibt) oder schließen. Der Ton läuft dabei weiter.
 let klein = false, weg = false;
@@ -271,10 +286,11 @@ function schliesse() {
 // lesen: der ganze Text zum Scrollen, die erste Zeile ist die Entfernung
 // aktion: [Beschriftung, Funktion] für einen Knopf unter dem Text
 function karte(titel, absaetze, quellen, lesen, aktion) {
+  const mehr = (lesen || thema) && gewaehlt && mehrVon(gewaehlt); $('mehrknopf').hidden = !mehr; if (mehr) $('mehrwort').textContent = thema ? 'Back to this topic' : `Discover ${mehr.length} things here`; $('karte').classList.toggle('mitmehr', !!mehr);
   $('karte').classList.toggle('lesen', !!lesen); $('aktion').hidden = !aktion; if (aktion) { $('aktion').textContent = aktion[0]; $('aktion').onclick = e => { e.stopPropagation(); aktion[1]() } }
   zeigeTaten(lesen || zustand === 'spielt' || zustand === 'pause' || zustand === 'sucht' ? gewaehlt : null);
   if (titel === null) { $('karte').hidden = true; return }
-  $('karte').hidden = weg; $('titel').textContent = titel; delete $('titel').dataset.weit; $('karte').classList.toggle('mitwo', !!lesen && ENTFERNUNG);
+  $('karte').hidden = weg; $('titel').textContent = titel; delete $('titel').dataset.weit; $('karte').classList.toggle('mitwo', !!lesen && (ENTFERNUNG || !!gewaehlt?.hinweis));
   $('text').replaceChildren(...absaetze.map(a => Object.assign(document.createElement('p'), {textContent: a}))); $('text').scrollTop = 0;
   const q = $('quellen'); q.hidden = !quellen?.length;
   if (quellen?.length) {
@@ -283,13 +299,16 @@ function karte(titel, absaetze, quellen, lesen, aktion) {
   }
   groesse();
 }
+// Alles zum Lesen: wie weit es ist oder wie man hinkommt, dann die Geschichte
+const lesetext = o => [...(ENTFERNUNG ? [wo(o)] : o.hinweis ? [o.hinweis] : []), ...texte[o.id].text];
 const wo = o => { if (standort === 'offen') return T.bereit; const d = weit(o); return d < 8 ? T.da : T.weg(rund(d), richtung(o)) };
 function waehle(o, hand) {
+  mehrWeg();
   if (hand && o === gewaehlt && zustand !== 'bereit') { oeffne(); return }
   halt(); klein = false; gewaehlt = o; vonHand = hand; if (hand) nenne(null); ordne();
   if (!o) { if (standort === 'offen') { knopf('bereit', T.was, 'play'); karte(null) } else { knopf('bereit', T.vorn, 'neu'); karte(T.was, [T.alles]) } return }
   knopf('bereit', hand ? T.hoeren : T.was, 'play');
-  const voll = () => karte(o.name, [...(ENTFERNUNG ? [wo(o)] : []), ...texte[o.id].text], texte[o.id].quellen, true);
+  const voll = () => karte(o.name, lesetext(o), texte[o.id].quellen, true);
   if (hand) { voll(); zeige(o) }
   // Weit weg: nur eine schmale Leiste, damit man sich selbst auf der Karte sieht. Antippen öffnet den Text.
   else if (weit(o) > LEISTE) { klein = true; voll(); $('titel').dataset.weit = '\u00a0· ' + strecke(rund(weit(o)), true) }
@@ -297,7 +316,7 @@ function waehle(o, hand) {
 }
 // Der nächste Vorschlag. Ohne Standort gibt es keinen, dann fragt der Knopf erst danach.
 const naechster = () => standort === 'offen' ? null : bester();
-function halt() { lauf++; weg = false; clearInterval(uhr); clearTimeout(geduld); ton.pause() }
+function halt() { lauf++; weg = alle = false; thema = danachTat = null; clearInterval(uhr); clearTimeout(geduld); ton.pause() }
 
 // ---------- Standort ----------
 let wache = null, letzte = null;            // letzte: die jüngste Meldung des Geräts, auch wenn sie in einer anderen Stadt liegt
@@ -377,7 +396,7 @@ function tick() {
   // marken: Beginn jedes Absatzes in der MP3, zuletzt die Gesamtlänge. Davor läuft bei fernen Orten der Hinweis.
   const summe = vorlauf + marken.at(-1), war = spur ? vorlauf + ton.currentTime : ton.currentTime;
   const extra = vorlauf ? 1 : 0, i = spur ? Math.max(0, marken.findLastIndex((m, n) => n < marken.length - 1 && m <= ton.currentTime + .05)) + extra : 0;
-  if (i !== zeile) { zeile = i; karte(gewaehlt.name, [zeilen[i]], aktuell.quellen); if (!geschoben && tab === 'karte' || navi?.da) zeige(gewaehlt) }
+  if (i !== zeile) { zeile = i; karte(thema ? thema.q : gewaehlt.name, [zeilen[i]], aktuell.quellen); if (mehrOffen) leuchte(); else if (!geschoben && tab === 'karte' || navi?.da) zeige(gewaehlt) }
   $('voll').style.width = Math.min(100, war / summe * 100) + '%';
   $('zeit').textContent = uhrzeit(Math.max(0, summe - war));
   // Lange Absätze laufen beim Vorlesen mit
@@ -389,19 +408,26 @@ function pausiert() { if (zustand === 'spielt') { clearInterval(uhr); knopf('pau
 // Linkes Ende des Knopfs: 10 Sekunden zurück, auch in der Pause und mehrmals hintereinander. Weiter geht es erst mit dem Knopf selbst.
 function zurueck() { if (zustand !== 'spielt' && zustand !== 'pause') return; ton.currentTime = Math.max(0, ton.currentTime - 10); tick() }
 function fertigGehoert() {
-  clearInterval(uhr); gehoert.add(gewaehlt.id); merke();
-  if (navi?.da && gewaehlt.id === navi.ids[navi.i]) { lauf++; ton.pause(); karte(gewaehlt.name, aktuell.text, aktuell.quellen, true); knopf('weiter', navi.i < navi.ids.length - 1 ? 'Next stop' : navi.direkt ? 'Done' : 'Finish the trip', 'play'); ordne(); zeige(gewaehlt); return }
+  clearInterval(uhr); if (thema) { themaFertig(); return }
+  gehoert.add(gewaehlt.id); merke(); const o = gewaehlt, neu = mehrVon(o) && !mehrVon(o).every(t => themaWar.has(o.id + '/' + t.id));
+  // Blauer Ort: dableiben, es gibt noch mehr zu entdecken. Läuft schon die Navigation zum nächsten Halt, geht es dort weiter
+  if (neu && (!navi || navi.da && o.id === navi.ids[navi.i])) { lauf++; ton.pause(); vonHand = true; if (!mehrOffen) { klein = false; karte(o.name, lesetext(o), texte[o.id].quellen, true) } weiterMit('Discover more', () => oeffneMehr()); ordne(); if (mehrOffen) maleMehr(); else zeige(o); return }
+  if (navi?.da && gewaehlt.id === navi.ids[navi.i]) { lauf++; ton.pause(); mehrWeg(); karte(gewaehlt.name, lesetext(gewaehlt), aktuell.quellen, true); knopf('weiter', navi.i < navi.ids.length - 1 ? 'Next stop' : navi.direkt ? 'Done' : 'Finish the trip', 'play'); ordne(); zeige(gewaehlt); return }
   const wartet = navi?.wartet; waehle(naechster(), false); if (wartet) { navi.wartet = false; naviTick() }
 }
-function nurText() { halt(); klein = false; knopf('gelesen', T.was, 'play'); karte(gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt) }
+function nurText() {
+  const t = thema; halt(); klein = false; if (mehrOffen && t) { thema = t; knopf('gelesen', 'Done', 'play'); melde(T.stumm); return }
+  knopf('gelesen', T.was, 'play'); karte(t ? t.q : gewaehlt.name, [T.stumm, ...zeilen], aktuell.quellen); zeige(gewaehlt);
+}
 
-function start() {
-  const o = gewaehlt; geschoben = false; if (!vonHand) klein = false; halt(); const id = lauf; aktuell = texte[o.id]; marken = zeiten[o.id];
-  const d = standort === 'offen' ? 0 : weit(o), fern = ENTFERNUNG && d > FERN, h = fern ? himmel(o) : 0;
+// t: ein Thema des blauen Ortes statt seiner Geschichte
+function start(t) {
+  const o = gewaehlt, a = alle; geschoben = false; if (!vonHand) klein = false; halt(); const id = lauf; alle = a && !!t; thema = t || null; aktuell = t ? {text: t.text, quellen: t.quellen} : texte[o.id]; marken = t ? t.times : zeiten[o.id];
+  const d = standort === 'offen' ? 0 : weit(o), fern = !t && ENTFERNUNG && d > FERN, h = fern ? himmel(o) : 0;
   vorlauf = fern ? zeiten.hinweis[h] : 0; zeile = -1;
   zeilen = [...(fern ? [T.fern(rund(d), richtung(o))] : []), ...aktuell.text];
-  karte(o.name, [zeilen[0]], aktuell.quellen); zeige(o); knopf('sucht', T.laedt, 'stopp');
-  const ab = n => { spur = n; ton.src = n ? `${stadt.id}/audio/${o.id}.mp3` : `${stadt.id}/audio/hint-${h}.mp3`; ton.play().catch(e => { if (id === lauf && e?.name !== 'AbortError') nurText() }) };
+  karte(t ? t.q : o.name, [zeilen[0]], aktuell.quellen); if (!mehrOffen) zeige(o); knopf('sucht', T.laedt, 'stopp');
+  const ab = n => { spur = n; ton.src = n ? `${stadt.id}/audio/${o.id}${t ? '-' + t.id : ''}.mp3` : `${stadt.id}/audio/hint-${h}.mp3`; ton.play().catch(e => { if (id === lauf && e?.name !== 'AbortError') nurText() }) };
   ton.onplaying = () => { if (id === lauf) spielt() };
   // Anruf, Kopfhörer raus oder Pause auf dem Sperrbildschirm
   ton.onpause = () => { if (id === lauf && !ton.ended) pausiert() };
@@ -409,11 +435,70 @@ function start() {
   ton.onerror = () => { if (id === lauf) nurText() };
   geduld = setTimeout(() => { if (id === lauf && zustand === 'sucht') nurText() }, 20000);
   ab(fern ? 0 : 1);
-  if (navigator.mediaSession && self.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: o.name, artist: 'street.wise', album: stadt.name, artwork: [{src: new URL('lib/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png'}]});
+  if (navigator.mediaSession && self.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: t ? t.name : o.name, artist: 'street.wise', album: t ? o.name : stadt.name, artwork: [{src: new URL('lib/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png'}]});
 }
 
+// ---------- Mehr entdecken: die Themen der blauen Orte ----------
+// Ein Blatt mit Kacheln, jede öffnet ein Thema mit Bild, Text und etwas zum Suchen. Gespielt wird mit demselben Knopf und demselben Ton.
+// mehrOffen: das Blatt ist auf. gezeigt: das geöffnete Thema, sonst die Kacheln. thema: was gerade läuft. alle: danach geht es von selbst weiter
+var mehrOffen = false, gezeigt = null, thema = null, alle = false, danachTat = null, themaWar = new Set(), entdeckt = new Set();
+const merkeMehr = () => schreib('sw-mehr-' + stadt.id, {g: [...themaWar], f: [...entdeckt]});
+const PFEIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5 20 12 8 19.5z"/></svg>';
+const bildVon = t => `<svg class="bild" viewBox="0 0 320 170" role="img" aria-label="Drawing: ${esc(t.name)}">${t.pic}</svg>`;
+function weiterMit(wort, tat) { knopf('mehr', wort, 'play'); danachTat = tat }
+function oeffneMehr(t) { mehrOffen = true; vonHand = true; $('mehr').hidden = false; document.body.classList.add('mehrauf'); stadtmenue(false); $('feld').blur(); gezeigt = t || null; if (zustand === 'mehr') knopf('bereit', T.hoeren, 'play'); maleMehr(); $('mehr').querySelector('h2').focus({preventScroll: true}) }
+// Nur das Blatt schließen, der Ton bleibt, wie er ist
+function mehrWeg() { if (!mehrOffen) return; mehrOffen = false; gezeigt = null; $('mehr').hidden = true; document.body.classList.remove('mehrauf', 'stumm') }
+function mehrZu() {
+  mehrWeg(); const o = gewaehlt; if (!o) return;
+  if (zustand === 'spielt' || zustand === 'pause' || zustand === 'sucht') { if (tab === 'karte' || navi?.da) oeffne() }
+  else if (zustand === 'mehr') { klein = weg = false; karte(o.name, lesetext(o), texte[o.id].quellen, true); if (tab === 'karte' || navi?.da) zeige(o) }
+  else { halt(); knopf('bereit', T.hoeren, 'play'); waehle(o, true) }
+  if (!$('mehrknopf').hidden) $('mehrknopf').focus({preventScroll: true});
+}
+function maleMehr() {
+  const o = gewaehlt, l = mehrVon(o), t = gezeigt, war = x => themaWar.has(o.id + '/' + x.id), fund = l.filter(x => entdeckt.has(o.id + '/' + x.id)).length, gehoertZahl = l.filter(war).length;
+  $('mehr').innerHTML = `<div class="mkopf">${t ? '<button type="button" class="mback" data-m="zurueck">‹ All topics</button>' : ''}<h2 tabindex="-1">${esc(t ? t.name : o.name)}${t ? '' : `<small>${[l.length + ' topics', gehoertZahl && gehoertZahl + ' heard', fund && fund + ' found'].filter(Boolean).join(' · ')}</small>`}</h2><button type="button" class="mzu" data-m="zu" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`
+    + (t ? `<div class="mthema">${bildVon(t)}<div><p class="mart">${esc(t.kind)}${inZeit(t) ? ' <b>In season now</b>' : ''}</p><h3>${esc(t.q)}</h3>${t.text.map(p => `<p class="mp">${esc(p)}</p>`).join('')}
+<div class="msuch"><div><strong>Look for it</strong>${esc(t.look)}</div><button type="button" data-m="fund" aria-pressed="${entdeckt.has(o.id + '/' + t.id)}"></button></div><p class="mmerk">${esc(t.keep)}</p><p class="mquell">${T.quellen}${t.quellen.filter(q => /^https?:\/\//.test(q[1])).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}</p></div></div>`
+    : `<div class="mkacheln">${l.map(x => `<button type="button" data-m="thema" data-w="${x.id}" class="${war(x) ? 'war' : ''}">${bildVon(x)}<span>${esc(x.name)}<small>${uhrzeit(x.times.at(-1))}${inZeit(x) ? ' · in season' : ''}</small></span>${war(x) ? '<i role="img" aria-label="heard">✓</i>' : ''}</button>`).join('')}<button type="button" class="malle" data-m="alle">${PFEIL}<span>Play all<small>${Math.round(l.reduce((s, x) => s + x.times.at(-1), 0) / 60)} minutes</small></span></button></div>`);
+  fundWort(); leuchte(true); if (zustand === 'bereit') knopf('bereit', T.hoeren, 'play'); stumm();
+}
+const fundWort = () => { const b = $('mehr').querySelector('[data-m=fund]'); if (b) b.textContent = b.getAttribute('aria-pressed') === 'true' ? 'Found ✓' : 'Found it' };
+// Bei den Kacheln gibt es ohne Ton nichts zu drücken, dann verschwindet der rote Knopf. Beim Thema steht die Länge darauf
+function stumm() { document.body.classList.toggle('stumm', mehrOffen && !gezeigt && zustand === 'bereit'); if (mehrOffen && gezeigt && zustand === 'bereit') { $('los').classList.add('breit'); $('zeit').textContent = uhrzeit(gezeigt.times.at(-1)) } }
+// Der Absatz, der gerade gelesen wird, ist hinterlegt und bleibt im Bild
+function leuchte(still) {
+  if (!gezeigt) return; const p = [...$('mehr').querySelectorAll('.mp')], i = thema === gezeigt && (zustand === 'spielt' || zustand === 'pause') ? zeile : -1;
+  p.forEach((e, n) => e.classList.toggle('an', n === i)); if (still || i < 1) return;
+  const b = $('mehr').querySelector('.mthema'), r = b.getBoundingClientRect(), q = p[i].getBoundingClientRect(); if (q.top < r.top || q.bottom > r.bottom - 96) b.scrollBy({top: q.top - r.top - 20, behavior: 'smooth'});
+}
+const danachKommt = t => { const l = mehrVon(gewaehlt); return l[l.indexOf(t) + 1] };
+function themaFertig() {
+  const t = thema, n = danachKommt(t), weiter = alle && n; themaWar.add(gewaehlt.id + '/' + t.id); merkeMehr();
+  // Inzwischen am nächsten Halt angekommen: dort geht es weiter
+  if (navi?.wartet) { navi.wartet = false; halt(); knopf('bereit', T.was, 'play'); mehrWeg(); naviTick(); return }
+  if (navi && !navi.da && !mehrOffen) { waehle(naechster(), false); return }
+  if (weiter) { if (mehrOffen && gezeigt) gezeigt = n; start(n); if (mehrOffen) maleMehr(); return }
+  halt(); const zeigeNaechstes = () => { if (!n) { oeffneMehr(); return } oeffneMehr(n); start(n) };
+  if (!mehrOffen) { klein = false; karte(gewaehlt.name, lesetext(gewaehlt), texte[gewaehlt.id].quellen, true) }
+  weiterMit(n ? 'Next topic' : 'All topics', zeigeNaechstes); if (mehrOffen) { leuchte(); if (!gezeigt) maleMehr() } else if (tab === 'karte' || navi?.da) zeige(gewaehlt);
+}
+$('mehr').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return; const l = mehrVon(gewaehlt), w = b.dataset.w && l.find(t => t.id === b.dataset.w);
+  ({
+    zu: mehrZu, zurueck() { const t = gezeigt; gezeigt = null; if (zustand === 'mehr') knopf('bereit', T.hoeren, 'play'); maleMehr(); $('mehr').querySelector(`[data-w=${t.id}]`)?.focus() },
+    // Ein anderes Thema beendet, was gerade läuft
+    thema() { if (thema !== w) { halt(); knopf('bereit', T.hoeren, 'play') } gezeigt = w; maleMehr(); $('mehr').querySelector('h2').focus({preventScroll: true}) },
+    alle() { gezeigt = l[0]; alle = true; start(l[0]); maleMehr() },
+    fund() { const k = gewaehlt.id + '/' + gezeigt.id, da = !entdeckt.delete(k); if (da) entdeckt.add(k); merkeMehr(); b.setAttribute('aria-pressed', da); fundWort() }
+  })[b.dataset.m]?.();
+});
+$('mehr').addEventListener('keydown', e => { if (e.key === 'Escape') mehrZu() });
+$('mehrknopf').addEventListener('click', e => { e.stopPropagation(); oeffneMehr(thema) });
+
 // ---------- Suche, Filter, Standort-Knopf ----------
-const THEMEN = [['', 'All'], ['G', 'History'], ['A', 'Architecture & art'], ['K', 'Curious'], ['E', 'Food & drink'], ['B', 'Bars 🍻']];
+const THEMEN = [['', 'All'], ['M', 'Nature'], ['G', 'History'], ['A', 'Architecture & art'], ['K', 'Curious'], ['E', 'Food & drink'], ['B', 'Bars 🍻']];
 function filtere(f) {
   filter = f; for (const b of $('filter').children) b.setAttribute('aria-pressed', b.dataset.f === f);
   if (zustand === 'bereit' && !vonHand && standort !== 'offen') { const v = map.getCenter(), z = map.getZoom(); waehle(bester(), false); map.setView(v, z, {animate: false}) } else ordne();
@@ -433,7 +518,7 @@ function suche() {
   gefunden = kartei.filter(x => teile.every(t => x.alle.includes(t))).sort((a, b) => rang(a) - rang(b) || a.n.localeCompare(b.n)).slice(0, 12).map(x => x.o);
   $('treffer').replaceChildren(...gefunden.map(o => {
     const b = document.createElement('button'); b.type = 'button';
-    b.append(Object.assign(document.createElement('span'), {textContent: o.name}), Object.assign(document.createElement('small'), {textContent: standort === 'offen' ? THEMEN.find(t => t[0] === o.thema)[1] : strecke(rund(weit(o)), true)}));
+    b.append(Object.assign(document.createElement('span'), {textContent: o.name}), Object.assign(document.createElement('small'), {textContent: standort === 'offen' ? artWort(o) : strecke(rund(weit(o)), true)}));
     b.onclick = () => nimm(o); return b;
   }));
   if (!gefunden.length) $('treffer').append(Object.assign(document.createElement('p'), {textContent: 'No place found. Try another name.'}));
@@ -449,7 +534,7 @@ $('suche').addEventListener('submit', e => { e.preventDefault(); if (gefunden[0]
 $('leer').addEventListener('click', () => { zu(); $('feld').focus() });
 map.on('dragstart', () => { if (!$('treffer').hidden) zu(); else $('feld').blur() });
 map.on('click', () => {
-  if (!$('staedte').hidden) return stadtmenue(false);
+  if (!$('staedte').hidden) return stadtmenue(false); if (mehrOffen) return mehrZu();
   if (!$('treffer').hidden) return zu(); $('feld').blur();
   if (benannt) return nenne(null);
   if (!$('karte').hidden) { klein = true; groesse() }
@@ -511,9 +596,11 @@ const startPunkt = () => standort === 'offen' ? stadt.start : ich;
 const naviIds = () => navi ? navi.ids : ausflug.ids;
 
 function zeigeTab(t) {
-  tab = t; document.body.dataset.tab = t; stadtmenue(false); if (t !== 'karte' && $('feld').value) zu();
+  if (mehrOffen) mehrZu(); tab = t; document.body.dataset.tab = t; stadtmenue(false); if (t !== 'karte' && $('feld').value) zu();
   for (const b of $('menue').querySelectorAll('button')) if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   if (t !== 'karte') nenne(null);
+  // Mit dem Blatt davor braucht die Karte mehr Spielraum, sonst lässt sich ein langer Ausflug nicht in den freien Teil schieben
+  map.setMaxBounds(rahmen.pad(t === 'karte' ? .12 : 1));
   blatt(); ordne(); zeichne();
   if (t === 'karte') { if (zustand === 'bereit' && !vonHand && standort !== 'offen') waehle(bester(), false); spitze() }
   else if (navi && t === 'navi') { navi.folgt = true; if (navi.da) zeige(ort(navi.ids[navi.i])); else naviTick() } else { ueberblick(); if (!navi && t !== 'herz') holePlanweg() }
@@ -541,12 +628,12 @@ function blatt() {
 // ---------- Ausflug planen ----------
 function ladeAusflug() {
   const k = stadt.id, m = nachId(), a = lies('sw-ausflug-' + k, {}), r = lies('sw-navi-' + k);
-  ausflug = {minuten: a.minuten || 120, art: stadt.wege.includes(a.art) ? a.art : stadt.wege[0], themen: (a.themen || []).filter(t => SYMBOL[t]), ids: (a.ids || []).filter(i => m.has(i))};
+  ausflug = {minuten: a.minuten || 120, art: stadt.wege.includes(a.art) ? a.art : stadt.wege[0], themen: (a.themen || []).filter(t => t === 'M' ? orte.some(mehrVon) : SYMBOL[t]), ids: (a.ids || []).filter(i => m.has(i))};
   herz = new Set(lies('sw-herz-' + k, []).filter(i => m.has(i))); navi = null; planweg = null; planlauf++; einstellen = false; verworfen.clear();
   ruhe = r && Date.now() - r.von < 6 * 3600e3 && r.ids.every(i => m.has(i)) ? r : null; wege.clearLayers();
 }
 const merkeAusflug = () => schreib('sw-ausflug-' + stadt.id, ausflug);
-const ziele = (start, l) => { let p = start; return [start, ...l.map(o => p = WEG.anRand(o.rand, p))] };
+const ziele = (start, l) => { let p = start; return [start, ...l.map(o => p = eingang(o, p))] };
 function planzeit() {
   const l = halteVon(ausflug.ids), bleib = l.reduce((s, o) => s + WEG.bleibt(o) + WEG.ART[ausflug.art].extra, 0);
   if (planweg?.geo) return {m: planweg.m, min: planweg.min + bleib, teile: planweg.teile.map(t => t.min)};
@@ -585,11 +672,11 @@ const DIENST = '<p class="leise">Routes come from the free <a href="https://rout
 function blattAusflug() {
   if (navi && !navi.direkt) {
     const l = halteVon(navi.ids), fertig = navi.i + (navi.da ? 1 : 0);
-    return `<h2>Your trip</h2><p class="summe">${navi.da ? 'You’re at' : 'You’re on your way to'} stop ${navi.i + 1} of ${l.length}.</p><ol class="halte">${l.map((o, i) => `<li${i < fertig ? ' class="war"' : ''}><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i>${i + 1}</i><span>${esc(o.name)}<small>${i < navi.i ? 'Done' : i === navi.i ? (navi.da ? 'You’re here' : 'Next') : THEMEN.find(t => t[0] === o.thema)[1]}</small></span></button>${i < fertig ? '' : `<button type="button" class="rund" data-a="tausch" data-w="${o.id}" aria-label="Swap ${esc(o.name)} for another place">${svg('tausch')}</button><button type="button" class="rund" data-a="raus" data-w="${o.id}" aria-label="Remove ${esc(o.name)}">${svg('raus')}</button>`}</li>`).join('')}</ol>
+    return `<h2>Your trip</h2><p class="summe">${navi.da ? 'You’re at' : 'You’re on your way to'} stop ${navi.i + 1} of ${l.length}.</p><ol class="halte">${l.map((o, i) => `<li${i < fertig ? ' class="war"' : ''}><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i>${i + 1}</i><span>${esc(o.name)}<small>${i < navi.i ? 'Done' : i === navi.i ? (navi.da ? 'You’re here' : 'Next') : artWort(o)}</small></span></button>${i < fertig ? '' : `<button type="button" class="rund" data-a="tausch" data-w="${o.id}" aria-label="Swap ${esc(o.name)} for another place">${svg('tausch')}</button><button type="button" class="rund" data-a="raus" data-w="${o.id}" aria-label="Remove ${esc(o.name)}">${svg('raus')}</button>`}</li>`).join('')}</ol>
 <p class="leise">To add a stop, tap a place on the map, then “Add to trip”.</p><div class="klebt"><button type="button" class="gross" data-a="zurnavi">Back to navigation</button></div>`;
   }
   if (!ausflug.ids.length || einstellen) {
-    const themen = THEMEN.slice(1).filter(t => !(t[0] === 'B' && ausflug.art === 'car'));
+    const themen = THEMEN.slice(1).filter(t => !(t[0] === 'B' && ausflug.art === 'car') && !(t[0] === 'M' && !orte.some(mehrVon)));
     return `<div class="bkopf"><h2>Plan a trip</h2>${ausflug.ids.length ? '<button type="button" class="schmal" data-a="zurueckplan">Back</button>' : ''}</div>
 <h3>Your time</h3>${wahl('zeit', [[60, '1 h'], [120, '2 h'], [180, '3 h'], [300, '5 h']], w => w === ausflug.minuten)}
 <h3>What do you like?</h3>${wahl('thema', [['', 'A bit of everything'], ...themen], w => w ? ausflug.themen.includes(w) : !ausflug.themen.length)}
@@ -601,7 +688,7 @@ ${ausflug.art === 'car' ? '<p class="leise">No bars on a trip by car.</p>' : ''}
   return `<div class="bkopf"><h2>Your trip</h2><button type="button" class="schmal" data-a="einstellen">Change</button></div>
 <p class="summe"><b>${l.length} ${l.length === 1 ? 'stop' : 'stops'}</b> · ${strecke(rund(z.m), true)} ${WIE[ausflug.art][1]} · about ${dauerWort(z.min)}</p>
 ${planweg?.fehlt ? '<p class="leise">The route service doesn’t answer right now, so the line on the map is only a straight one.</p>' : ''}
-<ol class="halte"><li class="von">From ${esc(woher())}</li>${l.map((o, i) => `<li><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i>${i + 1}</i><span>${esc(o.name)}<small>${dauerWort(z.teile[i] || 0)} ${WIE[ausflug.art][1]} · ${THEMEN.find(t => t[0] === o.thema)[1]}</small></span></button><button type="button" class="rund" data-a="tausch" data-w="${o.id}" aria-label="Swap ${esc(o.name)} for another place">${svg('tausch')}</button><button type="button" class="rund" data-a="raus" data-w="${o.id}" aria-label="Remove ${esc(o.name)}">${svg('raus')}</button></li>`).join('')}</ol>
+<ol class="halte"><li class="von">From ${esc(woher())}</li>${l.map((o, i) => `<li><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i>${i + 1}</i><span>${esc(o.name)}<small>${dauerWort(z.teile[i] || 0)} ${WIE[ausflug.art][1]} · ${artWort(o)}</small></span></button><button type="button" class="rund" data-a="tausch" data-w="${o.id}" aria-label="Swap ${esc(o.name)} for another place">${svg('tausch')}</button><button type="button" class="rund" data-a="raus" data-w="${o.id}" aria-label="Remove ${esc(o.name)}">${svg('raus')}</button></li>`).join('')}</ol>
 <div class="zwei"><button type="button" class="hell" data-a="vorschlag">Another trip</button><button type="button" class="hell" data-a="leeren">Clear</button></div>
 <p class="leise">To add a stop, tap a place on the map, then “Add to trip”. The time includes listening and looking around.</p>
 <div class="klebt"><button type="button" class="gross" data-a="los">Start the trip</button></div>`;
@@ -609,7 +696,7 @@ ${planweg?.fehlt ? '<p class="leise">The route service doesn’t answer right no
 
 // ---------- Favoriten ----------
 const merkeHerz = () => schreib('sw-herz-' + stadt.id, [...herz]);
-const zeileOrt = (o, rechts) => `<li><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i class="${o.thema === 'B' ? 'bar' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[o.thema]}</svg></i><span>${esc(o.name)}<small>${standort === 'offen' ? '' : strecke(rund(weit(o)), true) + ' · '}${THEMEN.find(t => t[0] === o.thema)[1]}</small></span></button>${rechts}</li>`;
+const zeileOrt = (o, rechts) => `<li><button type="button" class="halt" data-a="zeig" data-w="${o.id}"><i class="${farbe(o)}"><svg viewBox="0 0 24 24" aria-hidden="true">${zeichen(o)}</svg></i><span>${esc(o.name)}<small>${standort === 'offen' ? '' : strecke(rund(weit(o)), true) + ' · '}${artWort(o)}</small></span></button>${rechts}</li>`;
 const knopfHin = o => `<button type="button" class="rund blau" data-a="hin" data-w="${o.id}" aria-label="Take me to ${esc(o.name)}">${svg('hin')}</button>`;
 function blattHerz() {
   const l = halteVon([...herz]); if (standort !== 'offen') l.sort((a, b) => weit(a) - weit(b));
@@ -688,7 +775,7 @@ async function starte(ids, direkt, weiter) {
 async function holeRest() { const n = navi, l = halteVon(n.ids).slice(n.i); if (l.length < 2) return; const r = await WEG.route(ziele(ich, l), n.art); if (navi !== n || !r) return; r.teile.forEach((t, i) => n.plan.set(l[i].id, r.geo.slice(t.von, t.bis + 1))); zeichne() }
 async function neuerWeg() {
   const n = navi, o = ort(n.ids[n.i]), lauf = ++n.lauf; n.zuletzt = Date.now();
-  const r = await WEG.route([ich, WEG.anRand(o.rand, ich)], n.art); if (navi !== n || n.lauf !== lauf || n.da) return;
+  const r = await WEG.route([ich, eingang(o, ich)], n.art); if (navi !== n || n.lauf !== lauf || n.da) return;
   if (r) { n.r = r; n.ab = 0; n.daneben = 0 } else n.r = n.r?.geo ? n.r : {fehlt: true}; naviTick(); zeichne();
 }
 function naviTick() {
@@ -735,7 +822,7 @@ function weise() {
 function ankunft(hand) {
   const o = ort(navi.ids[navi.i]);
   if (!hand && zustand === 'spielt') { if (!navi.wartet) { navi.wartet = true; melde(`You’re at ${o.name}. Its story is ready when this one ends.`) } return }
-  navi.da = true; navi.folgt = false; merkeNavi(); if (!hand) klingle(); if (zustand === 'pause') halt(); document.body.classList.remove('geschoben');
+  mehrWeg(); navi.da = true; navi.folgt = false; merkeNavi(); if (!hand) klingle(); if (zustand === 'pause') halt(); document.body.classList.remove('geschoben');
   gewaehlt = null; zustand = 'bereit'; zeigeTab('navi'); geschoben = false; waehle(o, true); zeichne();
 }
 function naviWeiter() {
@@ -751,7 +838,7 @@ function naviEnde(fertig) {
   if (n.probe) { standort = 'offen'; if (letzte && setze(letzte)) folge(); else { ich = stadt.start.slice(); punkt.remove() } }
   if (fertig && !n.direkt) { ausflug.ids = []; planweg = null; merkeAusflug(); zeigeTab('karte'); melde(`That was your trip: ${n.ids.length} ${n.ids.length === 1 ? 'stop' : 'stops'}. Well done!`) } else zeigeTab(n.davor ? 'navi' : n.direkt ? 'karte' : 'tour');
 }
-const gkarte = o => `https://www.google.com/maps/dir/?api=1&destination=${WEG.anRand(o.rand, ich).map(x => x.toFixed(6)).join(',')}&travelmode=${WIE[navi.art][2]}`;
+const gkarte = o => `https://www.google.com/maps/dir/?api=1&destination=${eingang(o, ich).map(x => x.toFixed(6)).join(',')}&travelmode=${WIE[navi.art][2]}`;
 function restWort() {
   const o = ort(navi.ids[navi.i]), r = navi.r, m = navi.ende ? weit(o) : r?.geo ? Math.max(0, r.m - (navi.l?.m || 0)) : weit(o) * WEG.ART[navi.art].umweg, min = r?.geo ? r.min * m / (r.m || 1) : m / WEG.ART[navi.art].tempo;
   return `${strecke(rund(m), true)} · about ${dauerWort(Math.max(1, min))} left`;
@@ -797,10 +884,11 @@ $('los').addEventListener('click', () => {
   if (zustand === 'spielt') { ton.pause(); pausiert() }
   else if (zustand === 'pause') ton.play().catch(nurText);
   else if (zustand === 'sucht' && !gewaehlt && !danach) { danach = true; stille() }        // Suche läuft seit dem Start: danach abspielen
-  else if (zustand === 'sucht') { if (gewaehlt) waehle(gewaehlt, true); else waehle(null, false) }
+  else if (zustand === 'sucht') { if (mehrOffen) { halt(); knopf('bereit', T.hoeren, 'play'); maleMehr() } else if (gewaehlt) waehle(gewaehlt, true); else waehle(null, false) }
   else if (zustand === 'weiter') naviWeiter();
+  else if (zustand === 'mehr') danachTat?.();
   else if (zustand === 'gelesen') fertigGehoert();
-  else if (gewaehlt) start();
+  else if (gewaehlt) start(mehrOffen ? gezeigt : null);
   else if (standort === 'offen') {
     finde(true); stille();
   }

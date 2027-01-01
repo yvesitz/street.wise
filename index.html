@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>street.wise – one button, one story. City audio guide</title>
-<meta name="description" content="Press one button and hear the story of the place in front of you. 361 places in Berlin, Cologne and Boca Raton, free, no sign-up.">
+<meta name="description" content="Press one button and hear the story of the place in front of you. 363 places in Berlin, Cologne and Boca Raton, free, no sign-up.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fbf9f5">
 <meta property="og:title" content="street.wise">
-<meta property="og:description" content="One button. The story of the place in front of you. 361 places in Berlin, Cologne and Boca Raton.">
+<meta property="og:description" content="One button. The story of the place in front of you. 363 places in Berlin, Cologne and Boca Raton.">
 <meta property="og:image" content="https://yvesitz.github.io/street.wise/lib/preview.png">
 <link rel="icon" href="lib/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="lib/icon-180.png">
@@ -24,7 +24,7 @@
 @font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}
 @font-face{font-family:"Albert Sans";font-weight:800;font-display:swap;src:url(lib/albert-sans-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
 
-:root{color-scheme:light;--land:#fbf9f5;--ink:#2b211b;--soft:#5b5048;--red:#c9281a;--deep:#7d140a;--blue:#1257d6;--leiste:calc(66px + env(safe-area-inset-bottom));--blatt:0px}
+:root{color-scheme:light;--land:#fbf9f5;--ink:#2b211b;--soft:#5b5048;--red:#c9281a;--deep:#7d140a;--blue:#1257d6;--azur:#0a7cbd;--leiste:calc(66px + env(safe-area-inset-bottom));--blatt:0px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","Segoe UI",system-ui,sans-serif}
@@ -45,6 +45,8 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .ort.alt i{background:var(--land);color:var(--ink)}
 .ort.alt b{font-weight:500;color:var(--soft)}
 .ort.bar i{background:#ffc53d;border-color:#ffc53d;color:var(--ink)}
+.ort.blau i{background:var(--azur);border-color:#fff;box-shadow:0 1px 5px rgba(43,33,27,.45)}
+.ort.blau.alt i{background:#fff;border-color:var(--azur);color:var(--azur);box-shadow:none}
 .ort.sel i{left:-22px;top:-22px;width:44px;height:44px;border-radius:13px;background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 4px #fff}
 .ort.sel svg{width:28px;height:28px}
 .ort.sel b{top:28px;max-width:160px;font-size:16px;line-height:18px;font-weight:800}
@@ -58,8 +60,9 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .ort.mini i{left:-8px;top:-8px;width:16px;height:16px;border-radius:8px;border:2px solid #fff;box-shadow:0 1px 3px rgba(43,33,27,.45)}
 .ort.mini i::after{content:"";position:absolute;inset:-12px}
 .ort.mini.alt i{background:#8d8279}
+.ort.mini.blau i{border-radius:5px;border-color:#fff}.ort.mini.blau.alt i{background:#7fb0cc;box-shadow:0 1px 3px rgba(43,33,27,.45)}
 .ort.mini svg,.ort.mini b{display:none}
-.ort.mini.name i{left:-11px;top:-11px;width:22px;height:22px;border-radius:11px;border-width:3px}
+.ort.mini.name.blau i{border-radius:7px}.ort.mini.name i{left:-11px;top:-11px;width:22px;height:22px;border-radius:11px;border-width:3px}
 .ort.mini.name b{display:block;top:auto;bottom:17px;transform:translateX(-50%);max-width:220px;padding:10px 14px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(43,33,27,.3);font-size:16px;line-height:20px;font-weight:800;color:var(--ink);text-align:center;text-shadow:none}
 .ort.mini.name b::after{content:"\00a0›";color:var(--red)}
 .ort.mini.name.drunter b{top:17px;bottom:auto}
@@ -89,6 +92,10 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .lesen #quellen{margin-top:4px}
 #quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
 #quellen a{color:var(--soft);display:inline-block;padding:2px 0}
+#mehrknopf{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;margin-top:12px;padding:6px 14px;border:0;border-radius:16px;background:#d9eef9;color:#07466b;font:800 17px/1.2 "Albert Sans",system-ui,sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mehrknopf i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--azur);color:#fff}#mehrwort{flex:1}
+#mehrknopf svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#mehrknopf:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.klein #mehrknopf{display:none}
+.lesen.mitmehr #text{max-height:clamp(64px,calc(100vh - 664px),300px);max-height:clamp(64px,calc(100dvh - 664px),300px)}
 #spitze{position:absolute;top:-13px;width:28px;height:14px;margin-left:-14px;fill:#fff}
 #los{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-width:200px;height:56px;padding:0 24px;border:0;border-radius:28px;background:var(--red);color:#fff;font:800 19px/1 "Albert Sans",system-ui,sans-serif;cursor:pointer;overflow:hidden;box-shadow:0 6px 18px rgba(43,33,27,.35);-webkit-tap-highlight-color:transparent}
 #los:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
@@ -127,6 +134,7 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 #filter::-webkit-scrollbar{display:none}
 #filter button{flex:none;height:40px;padding:0 16px;border:0;border-radius:20px;background:#fff;color:var(--ink);font:700 15px "Albert Sans",system-ui,sans-serif;box-shadow:0 2px 8px rgba(43,33,27,.2);cursor:pointer}
 #filter button[aria-pressed=true]{background:var(--ink);color:#fff}
+#filter [data-f=M]::before,#blatt [data-w=M]::before{content:"";display:inline-block;width:13px;height:13px;margin-right:7px;border-radius:4px;background:var(--azur)}#filter [data-f=M][aria-pressed=true]::before,#blatt [data-w=M][aria-pressed=true]::before{background:#6cc0f0}#blatt [data-w=M]::before{margin-right:0}
 #mitte{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(126px + env(safe-area-inset-top));z-index:2;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:24px;background:#fff;color:var(--blue);box-shadow:0 4px 14px rgba(43,33,27,.24);cursor:pointer}
 #mitte svg{width:26px;height:26px}
 #mitte.sucht svg{animation:puls .7s ease-in-out infinite alternate}@keyframes puls{to{opacity:.25}}
@@ -185,7 +193,7 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .halte .von{padding:2px 0 8px;font-size:15px;color:var(--soft)}.halte .von+li{border-top:0}
 #blatt .halt{flex:1;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 4px 8px 0;border:0;background:none;text-align:left;font-size:17px;line-height:21px;font-weight:700}
 .halt i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:16px;background:var(--blue);color:#fff;font-style:normal;font-size:16px;font-weight:800}
-.halt i:has(svg){border-radius:10px;background:var(--ink)}.halt i.bar{background:#ffc53d;color:var(--ink)}#blatt .halt svg{width:20px;height:20px}
+.halt i:has(svg){border-radius:10px;background:var(--ink)}.halt i.bar{background:#ffc53d;color:var(--ink)}.halt i.blau{background:var(--azur)}#blatt .halt svg{width:20px;height:20px}
 .halt small{display:block;font-size:14px;line-height:19px;font-weight:500;color:var(--soft)}
 #blatt .rund{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:22px;background:none;color:var(--soft)}#blatt .rund.blau{color:var(--blue)}#blatt .rund.rot{color:var(--red)}
 #blatt .rund:hover{background:var(--land)}
@@ -210,6 +218,31 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .blick{display:none}.ich.geht .blick{display:block;position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-50%,-50%) rotate(var(--kurs,0deg)) translateY(-27px);border:9px solid transparent;border-top:0;border-bottom:14px solid var(--blue)}
 .ich.platzhalter{pointer-events:auto}
 #meldung button{display:block;margin:10px 0 0;min-height:40px;padding:0 18px;border:0;border-radius:20px;background:#fff;color:var(--ink);font:700 15px "Albert Sans",system-ui,sans-serif;cursor:pointer}
+/* Mehr entdecken: Blatt mit Kacheln und Themen. Der rote Knopf steht darüber */
+#mehr{position:absolute;left:0;right:0;bottom:var(--leiste);z-index:4;display:flex;flex-direction:column;max-width:520px;max-height:min(calc(100vh - var(--leiste) - 12px),820px);max-height:min(calc(100dvh - var(--leiste) - 12px - env(safe-area-inset-top)),820px);margin:0 auto;border-radius:24px 24px 0 0;background:var(--land);box-shadow:0 -8px 24px rgba(43,33,27,.28);overflow:hidden}
+.mkopf{display:flex;align-items:center;gap:8px;padding:10px 8px 8px 20px}
+.mkopf h2{flex:1;margin:0;font-size:21px;line-height:26px;font-weight:800;outline:none;text-wrap:balance}.mkopf small{display:block;font-size:14px;line-height:20px;font-weight:500;color:var(--soft)}
+#mehr button{font-family:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}#mehr button:focus-visible,#mehr a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#mehr .mzu{flex:none;display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:23px;background:none;color:var(--soft)}#mehr .mzu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#mehr .mback{order:-1;flex:none;min-height:44px;margin-left:-8px;padding:0 15px;border:0;border-radius:22px;background:#ece6dd;font-size:15px;font-weight:700}.mback+h2{font-size:18px;line-height:22px}
+#mehr .bild{display:block;width:100%;height:auto;font:700 14px "Albert Sans",system-ui,sans-serif;fill:var(--ink)}
+.mkacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:4px 16px 20px;overflow-y:auto;overscroll-behavior:contain}
+body:not(.stumm) .mkacheln{padding-bottom:92px}
+#mehr .mkacheln button{position:relative;display:flex;flex-direction:column;padding:0;border:0;border-radius:18px;background:#fff;text-align:left;box-shadow:0 2px 8px rgba(43,33,27,.16)}
+.mkacheln .bild{border-radius:18px 18px 0 0}.mkacheln .bild text,.mkacheln .bild .w{display:none}
+.mkacheln span{padding:9px 13px 12px;font-size:17px;line-height:21px;font-weight:800}.mkacheln small{display:block;margin-top:2px;font-size:14px;line-height:19px;font-weight:500;color:var(--soft)}
+.mkacheln i{position:absolute;right:8px;top:8px;width:26px;height:26px;border:2px solid #fff;border-radius:13px;background:#2e7d46;color:#fff;font:800 14px/22px "Albert Sans",sans-serif;text-align:center}
+#mehr .mkacheln .malle{align-items:flex-start;justify-content:center;gap:2px;min-height:112px;background:var(--azur);color:#fff}#mehr .malle:nth-child(odd){grid-column:1/-1;min-height:84px}.malle small{color:#fff}.malle svg{width:30px;height:30px;margin:0 0 0 11px;fill:currentColor}.malle span{padding-top:4px}
+.mthema{overflow-y:auto;overscroll-behavior:contain;padding-bottom:96px;background:#fff}.mthema>div{padding:12px 20px 0}
+.mart{display:flex;flex-wrap:wrap;gap:8px;margin:0;font-size:14px;line-height:22px;font-weight:700;color:var(--soft)}.mart b{padding:0 10px;border-radius:11px;background:#ffc53d;color:var(--ink)}
+.mthema h3{margin:4px 0 8px;font-size:24px;line-height:28px;font-weight:800;text-wrap:balance}.mthema p{margin:0 0 10px}
+.mp.an{border-radius:3px;background:#fff0c2;box-shadow:0 0 0 6px #fff0c2}
+.msuch{display:flex;align-items:center;gap:12px;margin:16px 0 12px;padding:12px 12px 12px 16px;border-radius:16px;background:#c9ecca}.msuch div{flex:1;font-size:16px;line-height:21px}.msuch strong{display:block;font-weight:800}
+#mehr .msuch button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;font-size:15px;font-weight:800}#mehr .msuch [aria-pressed=true]{background:#2e7d46;color:#fff}
+.mthema .mmerk{font-weight:800}.mthema .mquell{font-size:14px;color:var(--soft)}.mquell a{color:inherit;display:inline-block;padding:2px 0}
+#mehr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:104px;background:linear-gradient(transparent,var(--land) 74%);pointer-events:none}.stumm #mehr::after{display:none}
+.mehrauf #karte,.mehrauf #oben,.mehrauf #mitte,.mehrauf #install,.stumm #unten{display:none!important}
+.mehrauf #unten{z-index:5;bottom:calc(var(--leiste) + 14px)!important}.mehrauf #menue{z-index:6}.mehrauf #meldung{z-index:7;top:calc(16px + env(safe-area-inset-top))}
 /* Was auf welcher Seite zu sehen ist */
 body:not([data-tab=karte]) #suche,body:not([data-tab=karte]) #filter,body:not([data-tab=karte]) #install,body:not([data-tab=karte]) #test,.unterwegs #oben{display:none}
 body:not([data-tab=karte]):not(.da) #karte,body:not([data-tab=karte]):not(.da):not(.ton) #unten{display:none}
@@ -220,6 +253,8 @@ body:not([data-tab=karte]):not(.unterwegs):not(.da) #mitte{display:none}
 .da .leaflet-bottom{bottom:var(--leiste)}
 #tourwo,.zwei button,#tourzeile button{white-space:nowrap}
 @media (max-width:350px){#tourwo span{display:none}#taten button{font-size:14px;padding:0 6px}#blatt .zwei button{padding:0 8px}}
+@media (max-width:350px){#mehrknopf{font-size:15px;gap:9px;padding-inline:10px}}
+@media (max-height:700px){.lesen.mitmehr #text{max-height:clamp(48px,calc(100vh - 590px),120px);max-height:clamp(48px,calc(100dvh - 590px),120px)}.mitmehr #quellen{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mitmehr #quellen a{display:inline}#karte.mitmehr{padding-block:12px 14px}.mitmehr #mehrknopf{min-height:44px;margin-top:8px}.mitmehr #taten{margin-top:8px}#karte.mitmehr h2{font-size:20px;line-height:24px}}
 @media (max-height:640px){#blatt{max-height:66vh}#weiser{min-height:72px;padding-block:10px}.da #quellen{display:none}}
 /* Handy quer: Text und Blatt links, Karte rechts daneben */
 @media (max-height:520px) and (min-width:600px){
@@ -233,6 +268,8 @@ body:not([data-tab=karte]):not(.unterwegs):not(.da) #mitte{display:none}
 #weiser{left:calc(var(--spalte) + 12px);right:12px;width:auto;max-width:480px;margin:0}#test{left:var(--spalte)}body[data-tab=karte] #test{display:none}
 .unterwegs #mitte,.unterwegs.ton #mitte{bottom:calc(var(--leiste) + 30px)}.ton:not([data-tab=karte]):not(.da) .leaflet-bottom{bottom:var(--leiste)}
 #meldung{left:calc(var(--spalte) + 16px);right:16px}
+#mehr{left:0;right:auto;width:calc(440px + env(safe-area-inset-left));padding-left:env(safe-area-inset-left);max-height:none;top:0;border-radius:0}.mehrauf #unten,body.mehrauf:not([data-tab=karte]):not(.da) #unten{width:440px}.mkacheln{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lesen.mitmehr #text{max-height:clamp(46px,calc(100vh - 344px),300px);max-height:clamp(46px,calc(100dvh - 344px),300px)}#mehrknopf{font-size:16px}
 }
 [hidden]{display:none!important}
 </style>
@@ -250,6 +287,7 @@ body:not([data-tab=karte]):not(.unterwegs):not(.da) #mitte{display:none}
 <p id="test">Test version</p>
 <div id="weiser" hidden></div><p id="ansage" role="status"></p>
 <section id="blatt" aria-label="Details" hidden></section>
+<section id="mehr" aria-label="Discover more" hidden></section>
 <nav id="menue" aria-label="Main menu">
 <button type="button" data-tab="karte" aria-current="page"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></i>Map</button>
 <button type="button" data-tab="tour"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.3 18.5H15a3.3 3.3 0 0 0 0-6.5H9a3.3 3.3 0 0 1 0-6.5h6.7"/></svg></i>Trip<b id="anzahl" hidden></b></button>
@@ -257,7 +295,7 @@ body:not([data-tab=karte]):not(.unterwegs):not(.da) #mitte{display:none}
 <button type="button" data-tab="herz"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.2 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20z"/></svg></i>Favorites</button>
 </nav>
 <div id="unten">
-<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><div id="kopf"><h2 id="titel"></h2><button id="auf" type="button" aria-label="Show the text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="herz" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.2 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20z"/></svg></button><button id="schliessen" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div id="text" role="status"></div><p id="quellen" hidden></p><button id="aktion" type="button" hidden></button><div id="taten" hidden><button id="dazu" type="button">Add to trip</button><button id="hin" type="button">Take me there</button></div><div id="tourzeile" hidden><span id="tourwo"></span><button id="tourende" type="button">End</button><button id="tourweiter" type="button"></button></div></section>
+<section id="karte" hidden><svg id="spitze" viewBox="0 0 28 14" aria-hidden="true"><path d="M14 0 28 14H0z"/></svg><div id="kopf"><h2 id="titel"></h2><button id="auf" type="button" aria-label="Show the text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="herz" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.2 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20z"/></svg></button><button id="schliessen" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div id="text" role="status"></div><p id="quellen" hidden></p><button id="mehrknopf" type="button" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18.5C3.5 10 9 4.5 20 4c.5 11-5 16.5-14 14.5zM4 21c2.5-5.5 6-9 11-12"/></svg></i><span id="mehrwort"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button id="aktion" type="button" hidden></button><div id="taten" hidden><button id="dazu" type="button">Add to trip</button><button id="hin" type="button">Take me there</button></div><div id="tourzeile" hidden><span id="tourwo"></span><button id="tourende" type="button">End</button><button id="tourweiter" type="button"></button></div></section>
 <div id="fuss"><button id="los" type="button"><span id="voll"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bild" d="M8 4.5 20 12 8 19.5z"/></svg><span id="wort">What’s here?</span><span id="zeit"></span></button><button id="zurueck" type="button" aria-label="Back 10 seconds" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a8.6 8.6 0 1 1-8.1 5.7M12 1.2 8.7 4.2 12 7.2"/><text x="12" y="16">10</text></svg></button></div>
 </div>
 <script src="lib/leaflet.js"></script>
