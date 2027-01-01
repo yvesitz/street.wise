@@ -2,24 +2,41 @@
 
 One button. The story of the place in front of you.
 
-A simple audio guide for Berlin that runs in the browser: 151 places, English, no sign-up.
-Test version, not officially launched. 24 of the places are beer places from [Wegbier](https://wegbier.eu), each with its own story.
+A simple audio guide that runs in the browser: 361 places in three cities, English, no sign-up. Test version, not officially launched.
 
-A second city, Boca Raton, lives in `boca-raton/` and opens at `/boca-raton/`. It is a copy of the `boca-raton` branch with its own places, map and audio.
+| City | Places | Link |
+| --- | --- | --- |
+| Berlin | 151 | `?city=berlin` |
+| Cologne | 123 | `?city=cologne` |
+| Boca Raton, Florida | 87 | `?city=boca-raton` |
 
-A third city, Cologne, lives in `cologne/` and opens at `/cologne/`: 123 places with their own map and audio. The app itself (`app.js`) is the same file as for Berlin. The beer places come from [Wegbier](https://wegbier.eu) and have full stories of their own.
+The beer places in Berlin and Cologne come from [Wegbier](https://wegbier.eu), each with its own story.
+
+## What it does
+
+- **Map**: the red button tells the story of the best place near you. Tap any place to read or hear it
+- **City**: picked by your location, or by hand in the menu at the top
+- **Trip**: suggests a tour for the time you have. Add, remove or swap stops
+- **Navigate**: the way to the next stop with turns, a short sound on arrival, then its story
+- **Favorites**: places you marked with the heart, kept on your device
 
 ## How it works
 
-- `index.html`, `app.js`: the whole app, no build step
-- `stadt.json`: city name, map bounds, start point, list of map images, whether stories mention the distance (`entfernung`)
-- `orte.json`: places with position, outline and topic
-- `geschichten-en.json`: the stories with their sources
-- `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
+- `index.html`, `app.js`, `weg.js`: the whole app, no build step. `weg.js` holds the trip planner and the routes
+- `staedte.json`: the list of cities with their bounds
+- One folder per city (`berlin/`, `cologne/`, `boca-raton/`):
+  - `stadt.json`: map bounds, start point, list of map images, ways of getting around
+  - `orte.json`: places with position, outline and topic
+  - `geschichten-en.json`: the stories with their sources
+  - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`
+  - `m/`: map images
+  - `index.html`: keeps the old city links working
+- `lib/`: map library, font, icons and sounds, all served from here
 - `sw.js`: lets the app open without a connection (texts and seen map parts, not audio). Raise its number when files in `m/` or `lib/` change
-- `m/`: map images, `lib/`: map library, font and icons, all served from here
 
-The app asks for your location when you press the button. The location stays on your device.
+To add a city, add its folder and an entry in `staedte.json`.
+
+The app asks for your location when it opens. The location stays on your device, with one exception: when you plan a trip or navigate, your start point and the stops go to the free [route service](https://routing.openstreetmap.de/about.html) of the OpenStreetMap community, which keeps a server log.
 Every change is a pull request and only goes live after approval.
 
 ## Try it locally
@@ -30,7 +47,7 @@ Then open http://localhost:8000
 
 ## Credits
 
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License.
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. Routes by [OSRM](https://project-osrm.org), run by FOSSGIS.
 [Leaflet](https://leafletjs.com) (BSD-2-Clause) and [Albert Sans](https://github.com/usted/Albert-Sans) (SIL Open Font License), licences in `lib/`.
 Each story names its own sources in the app.
 

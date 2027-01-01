@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "street.wise – Berlin audio guide",
+  "name": "street.wise – city audio guide",
   "short_name": "street.wise",
-  "description": "One button. The story of the place in front of you. 151 places in Berlin.",
+  "description": "One button. The story of the place in front of you. 361 places in Berlin, Cologne and Boca Raton.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

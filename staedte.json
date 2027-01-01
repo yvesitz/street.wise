@@ -1,0 +1,58 @@
+[
+ {
+  "id": "berlin",
+  "name": "Berlin",
+  "land": "Germany",
+  "orte": 151,
+  "grenzen": [
+   [
+    52.335,
+    13.06
+   ],
+   [
+    52.685,
+    13.765
+   ]
+  ],
+  "zone": [
+   "Europe/Berlin",
+   "Europe/"
+  ]
+ },
+ {
+  "id": "cologne",
+  "name": "Cologne",
+  "land": "Germany",
+  "orte": 123,
+  "grenzen": [
+   [
+    50.79,
+    6.7
+   ],
+   [
+    51.11,
+    7.25
+   ]
+  ],
+  "zone": []
+ },
+ {
+  "id": "boca-raton",
+  "name": "Boca Raton",
+  "land": "Florida, USA",
+  "orte": 87,
+  "grenzen": [
+   [
+    26.2,
+    -80.31
+   ],
+   [
+    26.53,
+    -79.985
+   ]
+  ],
+  "zone": [
+   "America/"
+  ]
+ }
+]
