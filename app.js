@@ -44,7 +44,13 @@ const gewuenscht = stadtMit(new URLSearchParams(location.search).get('city'));
 let ausgesucht = !!gewuenscht; if (location.search) history.replaceState(null, '', location.pathname);
 // Ohne Standort und beim ersten Besuch gibt die Zeitzone einen Hinweis
 const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' } })();
-const ersteStadt = gewuenscht || stadtMit(lies('sw-stadt')) || STAEDTE.find(s => s.zone.some(z => zone.startsWith(z))) || STAEDTE[0];
+// Die genaueste Angabe gewinnt: „Europe/Lisbon“ vor „Europe/“
+function nachZone() {
+  let best = null, laenge = 0;
+  for (const s of STAEDTE) for (const z of s.zone) if (zone.startsWith(z) && z.length > laenge) { best = s; laenge = z.length }
+  return best;
+}
+const ersteStadt = gewuenscht || stadtMit(lies('sw-stadt')) || nachZone() || STAEDTE[0];
 
 let stadt, orte = [], texte, zeiten, themen = {}, UMKREISE, FERN, ENTFERNUNG, LEISTE, MERKER, KX, rahmen, da, kartei = [], kacheln = null;
 // Standort: 'offen' (noch nicht gefragt), 'echt' (vom Gerät) oder 'gezogen' (Punkt von Hand gesetzt)
@@ -68,7 +74,8 @@ function weit(o) {
   return innen && zu ? 0 : o.zugang ? Math.min(d, Math.hypot(...xy(o.zugang))) : d;
 }
 // Wohin der Weg führt: zum Eingang, wenn einer angegeben ist (bei der Insel der Anleger), sonst an den Rand des Ortes
-const eingang = (o, von) => o.zugang || WEG.anRand(o.rand, von);
+// „faehre“: Wer nördlich von „ab“ steht, wird zum Anleger geführt, denn zu Fuß wäre es ein Tagesmarsch über die nächste Brücke
+const eingang = (o, von) => o.zugang || (o.faehre && von[0] > o.faehre.ab ? o.faehre.pos : WEG.anRand(o.rand, von));
 // Orte mit mehreren Themen. Was gerade zu sehen ist (Jahreszeit), steht vorn
 const heute = (d => (d.getMonth() + 1) * 100 + d.getDate())(new Date()), zahl = ([m, t]) => m * 100 + t;
 const inZeit = t => !!t.season && (([a, b]) => a <= b ? heute >= a && heute <= b : heute >= a || heute <= b)(t.season.map(zahl));
@@ -113,7 +120,9 @@ const SYMBOL = {
   E: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v7M8 21h8"/>',
   B: '<path d="M6 8h9v12H6zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 1-4.5 3.5 3.5 0 0 1 6 0A2.5 2.5 0 0 1 15 8M9 12v4M12 12v4"/>'
 };
-// Blaue Orte haben ihr eigenes Zeichen, damit sie nicht nur an der Farbe zu erkennen sind
+// Blaue Orte haben ihr eigenes Zeichen, damit sie nicht nur an der Farbe zu erkennen sind.
+// „mehr“ in stadt.json sagt, worum es dort geht: Natur (ein Blatt) oder alles Mögliche (vier Kacheln)
+const MEHRART = {natur: ['Nature', SYMBOL.M], entdecken: ['Discover', '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>']};
 const zeichen = o => SYMBOL[mehrVon(o) ? 'M' : o.thema], farbe = o => mehrVon(o) ? 'blau' : o.thema === 'B' ? 'bar' : '', artWort = o => THEMEN.find(t => t[0] === (mehrVon(o) ? 'M' : o.thema))[1];
 let gewaehlt = null, vonHand = false;
 const punkt = L.marker([0, 0], {draggable: true, autoPan: true, zIndexOffset: 500, alt: T.ich, icon: L.divIcon({className: 'ich', html: '<span class="blick"></span>', iconSize: [64, 64]})});
@@ -143,6 +152,8 @@ function setzeStadt(s, [einst, o, t, z, mehr]) {
   da = {}; for (const [z, l] of Object.entries(stadt.kacheln)) { const m = da[parseInt(z)] ??= new Map(); for (const k of l.split(' ')) m.set(k, ++nr) }
   map.setMaxBounds(null); map.setMinZoom(0); map.setView(ich, stadt.zoom, {animate: false}); map.setMinZoom(stadt.zoomMin); map.setMaxBounds(rahmen.pad(.12));
   kacheln = new Kacheln({tileSize: stadt.kachel, minZoom: stadt.zoomMin, maxZoom: 19, bounds: rahmen, keepBuffer: 1, da, ordner: s.id}).addTo(map);
+  const [mehrName, mehrZeichen] = MEHRART[stadt.mehr] || MEHRART.natur; SYMBOL.M = mehrZeichen; THEMEN.find(x => x[0] === 'M')[1] = mehrName;
+  $('mehrknopf').querySelector('svg').innerHTML = mehrZeichen; $('filter').querySelector('[data-f=M]').textContent = mehrName;
   orte = o; orte.forEach(schild); kartei = orte.map(o => ({o, n: glatt(o.name), alle: (t => glatt(t) + ' ' + glatt(ae(t)))([o.name, o.lokal, o.wiki].join(' '))}));
   $('map').setAttribute('aria-label', 'Map of ' + stadt.name); $('stadtname').textContent = stadt.name; $('stadtwahl').setAttribute('aria-label', 'City: ' + stadt.name); schreib('sw-stadt', s.id);
   const e = lies('sw-mehr-' + s.id, {}); themaWar = new Set(e.g || []); entdeckt = new Set(e.f || []);
