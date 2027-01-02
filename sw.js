@@ -1,7 +1,7 @@
 // Lässt street.wise auch ohne Netz aufgehen: Texte, Orte und schon gesehene Kartenteile kommen dann aus dem Speicher.
 // Eine Stadt kommt in den Speicher, sobald sie einmal geöffnet war. Audios laufen bewusst nicht hierüber, sie werden immer frisch geladen.
 // Wichtig: Wenn sich Bilder in m/ oder Dateien in lib/ ändern, die Nummer hochzählen.
-const LAGER = 'street.wise-2';
+const LAGER = 'street.wise-3';
 const HUELLE = ['./', 'app.js', 'weg.js', 'staedte.json', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css', 'lib/icon.svg', 'lib/icon-192.png',
   ...['500', '700', '800'].flatMap(w => [`lib/albert-sans-latin-${w}-normal.woff2`, `lib/albert-sans-latin-ext-${w}-normal.woff2`])];
 

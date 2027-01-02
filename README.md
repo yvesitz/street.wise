@@ -2,21 +2,21 @@
 
 One button. The story of the place in front of you.
 
-A simple audio guide that runs in the browser: 520 places in four cities, English, no sign-up. Test version, not officially launched.
+A simple audio guide that runs in the browser: 546 places in four cities, English, no sign-up. Test version, not officially launched.
 
 | City | Places | Link |
 | --- | --- | --- |
 | Berlin | 151 | `?city=berlin` |
 | Cologne | 123 | `?city=cologne` |
 | Lisbon | 157 | `?city=lisbon` |
-| Boca Raton, Florida | 89 | `?city=boca-raton` |
+| Boca Raton, Florida | 115 | `?city=boca-raton` |
 
 The beer places in Berlin, Cologne and Lisbon come from [Wegbier](https://wegbier.eu), each with its own story.
 
 ## What it does
 
 - **Map**: the red button tells the story of the best place near you. Tap any place to read or hear it
-- **Discover**: places marked in blue (eight nature places around Boca Raton, eight places in Lisbon) have four or five topics to explore, as tiles. Each has a picture, a short story and something to look for
+- **Discover**: places marked in blue (fourteen nature places around Boca Raton, eight places in Lisbon) have four or five topics to explore, as tiles. Each has a picture, a short story and something to look for
 - **City**: picked by your location, or by hand in the menu at the top
 - **Trip**: suggests a tour for the time you have. Add, remove or swap stops
 - **Navigate**: the way to the next stop with turns, a short sound on arrival, then its story
@@ -38,7 +38,7 @@ The beer places in Berlin, Cologne and Lisbon come from [Wegbier](https://wegbie
 - `sw.js`: lets the app open without a connection (texts and seen map parts, not audio). Raise its number when files in `m/` or `lib/` change
 
 Optional fields in `orte.json`: `zugang` (where the route ends, for example the ferry dock), `ausflug: false` (never suggested for a trip), `faehre` (north of the latitude `ab` the route leads to the ferry at `pos`) and `hinweis` (one line above the text).
-In `stadt.json`, `mehr` names the blue places: `natur` (default, a leaf) or `entdecken` (four tiles). Map images added later go under `16+`, `17+`, so the older ones keep their numbers.
+In `stadt.json`, `mehr` names the blue places: `natur` (default, a leaf) or `entdecken` (four tiles). Map images added later go under `16+`, `17+`, then `14+`, `15+`, `16++`, `17++` (only the number counts), so the older ones keep their numbers.
 
 To add a city, add its folder and an entry in `staedte.json`.
 
