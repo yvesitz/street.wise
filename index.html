@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>street.wise – one button, one story. City audio guide</title>
-<meta name="description" content="Press one button and hear the story of the place in front of you. 363 places in Berlin, Cologne and Boca Raton, free, no sign-up.">
+<meta name="description" content="Press one button and hear the story of the place in front of you. 520 places in Berlin, Cologne, Lisbon and Boca Raton, free, no sign-up.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fbf9f5">
 <meta property="og:title" content="street.wise">
-<meta property="og:description" content="One button. The story of the place in front of you. 363 places in Berlin, Cologne and Boca Raton.">
+<meta property="og:description" content="One button. The story of the place in front of you. 520 places in Berlin, Cologne, Lisbon and Boca Raton.">
 <meta property="og:image" content="https://yvesitz.github.io/street.wise/lib/preview.png">
 <link rel="icon" href="lib/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="lib/icon-180.png">
@@ -90,8 +90,8 @@ body{background:var(--land);color:var(--ink);font:500 17px/1.45 "Albert Sans","S
 .lesen #text{max-height:clamp(72px,calc(100vh - 600px),300px);max-height:clamp(72px,calc(100dvh - 600px),300px);padding-bottom:22px;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 .mitwo #text p:first-child{color:var(--soft);font-size:15px;font-weight:700}
 .lesen #quellen{margin-top:4px}
-#quellen{margin:10px 0 0;font-size:14px;color:var(--soft)}
-#quellen a{color:var(--soft);display:inline-block;padding:2px 0}
+#quellen{margin:10px 0 0;font-size:14px;line-height:1.7;color:var(--soft)}
+#quellen a{color:var(--soft);padding:2px 0}
 #mehrknopf{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;margin-top:12px;padding:6px 14px;border:0;border-radius:16px;background:#d9eef9;color:#07466b;font:800 17px/1.2 "Albert Sans",system-ui,sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #mehrknopf i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--azur);color:#fff}#mehrwort{flex:1}
 #mehrknopf svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#mehrknopf:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.klein #mehrknopf{display:none}
@@ -239,7 +239,7 @@ body:not(.stumm) .mkacheln{padding-bottom:92px}
 .mp.an{border-radius:3px;background:#fff0c2;box-shadow:0 0 0 6px #fff0c2}
 .msuch{display:flex;align-items:center;gap:12px;margin:16px 0 12px;padding:12px 12px 12px 16px;border-radius:16px;background:#c9ecca}.msuch div{flex:1;font-size:16px;line-height:21px}.msuch strong{display:block;font-weight:800}
 #mehr .msuch button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;font-size:15px;font-weight:800}#mehr .msuch [aria-pressed=true]{background:#2e7d46;color:#fff}
-.mthema .mmerk{font-weight:800}.mthema .mquell{font-size:14px;color:var(--soft)}.mquell a{color:inherit;display:inline-block;padding:2px 0}
+.mthema .mmerk{font-weight:800}.mthema .mquell{font-size:14px;line-height:1.7;color:var(--soft)}.mquell a{color:inherit;padding:2px 0}
 #mehr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:104px;background:linear-gradient(transparent,var(--land) 74%);pointer-events:none}.stumm #mehr::after{display:none}
 .mehrauf #karte,.mehrauf #oben,.mehrauf #mitte,.mehrauf #install,.stumm #unten{display:none!important}
 .mehrauf #unten{z-index:5;bottom:calc(var(--leiste) + 14px)!important}.mehrauf #menue{z-index:6}.mehrauf #meldung{z-index:7;top:calc(16px + env(safe-area-inset-top))}
@@ -254,7 +254,7 @@ body:not([data-tab=karte]):not(.unterwegs):not(.da) #mitte{display:none}
 #tourwo,.zwei button,#tourzeile button{white-space:nowrap}
 @media (max-width:350px){#tourwo span{display:none}#taten button{font-size:14px;padding:0 6px}#blatt .zwei button{padding:0 8px}}
 @media (max-width:350px){#mehrknopf{font-size:15px;gap:9px;padding-inline:10px}}
-@media (max-height:700px){.lesen.mitmehr #text{max-height:clamp(48px,calc(100vh - 590px),120px);max-height:clamp(48px,calc(100dvh - 590px),120px)}.mitmehr #quellen{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mitmehr #quellen a{display:inline}#karte.mitmehr{padding-block:12px 14px}.mitmehr #mehrknopf{min-height:44px;margin-top:8px}.mitmehr #taten{margin-top:8px}#karte.mitmehr h2{font-size:20px;line-height:24px}}
+@media (max-height:700px){.lesen.mitmehr #text{max-height:clamp(48px,calc(100vh - 590px),120px);max-height:clamp(48px,calc(100dvh - 590px),120px)}.mitmehr #quellen{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#karte.mitmehr{padding-block:12px 14px}.mitmehr #mehrknopf{min-height:44px;margin-top:8px}.mitmehr #taten{margin-top:8px}#karte.mitmehr h2{font-size:20px;line-height:24px}}
 @media (max-height:640px){#blatt{max-height:66vh}#weiser{min-height:72px;padding-block:10px}.da #quellen{display:none}}
 /* Handy quer: Text und Blatt links, Karte rechts daneben */
 @media (max-height:520px) and (min-width:600px){

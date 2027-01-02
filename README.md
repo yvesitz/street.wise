@@ -2,20 +2,21 @@
 
 One button. The story of the place in front of you.
 
-A simple audio guide that runs in the browser: 363 places in three cities, English, no sign-up. Test version, not officially launched.
+A simple audio guide that runs in the browser: 520 places in four cities, English, no sign-up. Test version, not officially launched.
 
 | City | Places | Link |
 | --- | --- | --- |
 | Berlin | 151 | `?city=berlin` |
 | Cologne | 123 | `?city=cologne` |
+| Lisbon | 157 | `?city=lisbon` |
 | Boca Raton, Florida | 89 | `?city=boca-raton` |
 
-The beer places in Berlin and Cologne come from [Wegbier](https://wegbier.eu), each with its own story.
+The beer places in Berlin, Cologne and Lisbon come from [Wegbier](https://wegbier.eu), each with its own story.
 
 ## What it does
 
 - **Map**: the red button tells the story of the best place near you. Tap any place to read or hear it
-- **Discover**: places marked in blue (so far eight nature places around Boca Raton) have four or five topics to explore, as tiles. Each has a picture, a short story and something to look for
+- **Discover**: places marked in blue (eight nature places around Boca Raton, eight places in Lisbon) have four or five topics to explore, as tiles. Each has a picture, a short story and something to look for
 - **City**: picked by your location, or by hand in the menu at the top
 - **Trip**: suggests a tour for the time you have. Add, remove or swap stops
 - **Navigate**: the way to the next stop with turns, a short sound on arrival, then its story
@@ -25,19 +26,19 @@ The beer places in Berlin and Cologne come from [Wegbier](https://wegbier.eu), e
 
 - `index.html`, `app.js`, `weg.js`: the whole app, no build step. `weg.js` holds the trip planner and the routes
 - `staedte.json`: the list of cities with their bounds
-- One folder per city (`berlin/`, `cologne/`, `boca-raton/`):
+- One folder per city (`berlin/`, `cologne/`, `lisbon/`, `boca-raton/`):
   - `stadt.json`: map bounds, start point, list of map images, ways of getting around
   - `orte.json`: places with position, outline and topic
   - `geschichten-en.json`: the stories with their sources
-  - `themen-en.json` (only Boca Raton so far): the topics of the blue places with text, picture, sources and season. These places have `"mehr": true` in `orte.json`
+  - `themen-en.json` (Boca Raton and Lisbon): the topics of the blue places with text, picture, sources and season. These places have `"mehr": true` in `orte.json`
   - `audio/`: one MP3 per place, paragraph start times in `zeiten.json`. Topics are `<place>-<topic>.mp3`
   - `m/`: map images
   - `index.html`: keeps the old city links working
 - `lib/`: map library, font, icons and sounds, all served from here
 - `sw.js`: lets the app open without a connection (texts and seen map parts, not audio). Raise its number when files in `m/` or `lib/` change
 
-Optional fields in `orte.json`: `zugang` (where the route ends, for example the ferry dock), `ausflug: false` (never suggested for a trip) and `hinweis` (one line above the text).
-In `stadt.json`, map images added later go under `16+`, `17+`, so the older ones keep their numbers.
+Optional fields in `orte.json`: `zugang` (where the route ends, for example the ferry dock), `ausflug: false` (never suggested for a trip), `faehre` (north of the latitude `ab` the route leads to the ferry at `pos`) and `hinweis` (one line above the text).
+In `stadt.json`, `mehr` names the blue places: `natur` (default, a leaf) or `entdecken` (four tiles). Map images added later go under `16+`, `17+`, so the older ones keep their numbers.
 
 To add a city, add its folder and an entry in `staedte.json`.
 

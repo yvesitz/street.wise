@@ -33,15 +33,18 @@ function sortiere(start, halte) {
 const dauer = (start, l, art) => l.reduce((s, o, i) => s + fahrt(i ? l[i - 1].pos : start, o.pos, art) + ART[art].extra + bleibt(o), 0);
 
 // ---------- Vorschlag: möglichst gute Orte in der Zeit, ohne weite Umwege ----------
-// naehe: wie stark ein Umweg zählt. Mit viel Zeit lieber weiter zu den besten Orten. Bleibt zu viel Zeit übrig, geht es noch weiter hinaus.
+// naehe: wie stark ein Umweg zählt. Mit viel Zeit lieber weiter zu den besten Orten. Bleibt zu viel Zeit übrig, geht es noch weiter hinaus,
+// aber nur, wenn es sich lohnt: mehr Zeit an den Orten, nicht bloß ein längerer Weg. Sind alle Halte vergeben, dürfen es auch bessere weiter weg sein.
+const hoechstens = minuten => Math.max(8, Math.min(18, Math.round(minuten / 12)));
 function schlageVor(w) {
-  let beste = [], lang = 0;
+  let beste = [], lang = 0, viel = 0;
   for (const naehe of [1, .5, .25, 0].map(x => x * Math.min(1, 110 / w.minuten + .1))) {
-    const l = plane(w, naehe), d = dauer(w.start, l, w.art); if (d > lang) { beste = l; lang = d } if (d > w.minuten * .84) break;
+    const l = plane(w, naehe), d = dauer(w.start, l, w.art), v = l.reduce((s, o) => s + bleibt(o), 0), voll = l.length >= (w.max || hoechstens(w.minuten));
+    if (v > viel || (voll && v === viel && d > lang)) { beste = l; lang = d; viel = v } if (d > w.minuten * .84) break;
   }
   return beste;
 }
-function plane({orte, start, minuten, art, themen, gehoert, zufall = Math.random, max = Math.max(8, Math.min(18, Math.round(minuten / 12)))}, naehe) {
+function plane({orte, start, minuten, art, themen, gehoert, zufall = Math.random, max = hoechstens(minuten)}, naehe) {
   const gemischt = !themen.length, grenze = {B: gemischt ? (art === 'car' ? 0 : Math.floor(minuten / 120)) : 99, E: gemischt ? Math.floor(minuten / 90) : 99};
   const k = orte.filter(o => vonSelbst(o) && mag(o, themen)).filter(o => !(o.thema === 'B' && art === 'car'))
     .map(o => ({o, wert: (o.g + o.w) ** 1.6 * (gehoert?.has(o.id) ? .25 : 1) * (.75 + .5 * zufall())}));

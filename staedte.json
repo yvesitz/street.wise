@@ -37,6 +37,27 @@
   "zone": []
  },
  {
+  "id": "lisbon",
+  "name": "Lisbon",
+  "land": "Portugal",
+  "orte": 157,
+  "grenzen": [
+   [
+    38.58,
+    -9.38
+   ],
+   [
+    38.86,
+    -8.93
+   ]
+  ],
+  "zone": [
+   "Europe/Lisbon",
+   "Atlantic/Madeira",
+   "Atlantic/Azores"
+  ]
+ },
+ {
   "id": "boca-raton",
   "name": "Boca Raton",
   "land": "Florida, USA",
